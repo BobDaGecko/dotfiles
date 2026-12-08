@@ -14,13 +14,14 @@ export ZSH="$HOME/.oh-my-zsh"
 # Custom configs + third-party plugins/themes live outside the oh-my-zsh clone
 # so chezmoi can manage both (see .chezmoiexternal.toml in the dotfiles repo)
 export ZSH_CUSTOM="$HOME/.config/zsh/custom"
+export ZSH_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/oh-my-zsh"
 
 # Set theme to Powerlevel10k
 ZSH_THEME="powerlevel10k/powerlevel10k"
 
 # Recommended Oh-My-Zsh Settings
 HYPHEN_INSENSITIVE="true"             # _ and - are interchangeable
-zstyle ':omz:update' mode auto        # update automatically without asking
+zstyle ':omz:update' mode disabled    # the version is pinned in the dotfiles repo
 COMPLETION_WAITING_DOTS="true"        # display red dots whilst waiting for completion
 HIST_STAMPS="yyyy-mm-dd"              # command execution time stamp in history
 

@@ -1,3 +1,7 @@
+# Compiled by zsh next to the theme's files; without this, `exact` in
+# .chezmoiexternal.toml would delete them on every apply
+.config/zsh/custom/themes/powerlevel10k/**/*.zwc
+
 {{ if eq .chezmoi.os "windows" }}
 # Windows isn't applied from this repo yet; keep zsh-land out of C:\Users
 .zshrc

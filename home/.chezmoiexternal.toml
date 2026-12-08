@@ -1,55 +1,56 @@
-# Third-party shell frameworks/plugins, cloned on first apply and pulled
-# weekly afterwards (`chezmoi apply --refresh-externals` forces a pull).
-# Nothing here lives inside a source-managed directory: chezmoi refuses to
-# own files inside a git-repo external, which is why ZSH_CUSTOM sits in
-# ~/.config/zsh/custom instead of ~/.oh-my-zsh/custom.
+# Oh My Zsh, the theme and the third-party zsh plugins, each at a fixed commit:
+# a sudo password gets typed into this shell, so its code only changes through a
+# commit here. `scripts/update-zsh.sh` moves every pin to the newest commit.
+#
+# `exact` deletes files that aren't in the archive, so an update leaves nothing
+# old behind. Nothing else may be stored in these folders: ZSH_CUSTOM is
+# ~/.config/zsh/custom and the cache is ~/.cache/oh-my-zsh (see dot_zshrc).
+# The plugins must match the third-party entries of plugins=() in dot_zshrc.
 
 [".oh-my-zsh"]
-    type = "git-repo"
-    url = "https://github.com/ohmyzsh/ohmyzsh.git"
-    refreshPeriod = "168h"
-    clone.args = ["--depth", "1"]
+    type = "archive"
+    url = "https://github.com/ohmyzsh/ohmyzsh/archive/f79c2db60460731cf79b10e7e05a86e4cb7726b9.tar.gz"
+    stripComponents = 1
+    exact = true
 
-# ── Theme ─────────────────────────────────────────────────────────────────────
 [".config/zsh/custom/themes/powerlevel10k"]
-    type = "git-repo"
-    url = "https://github.com/romkatv/powerlevel10k.git"
-    refreshPeriod = "168h"
-    clone.args = ["--depth", "1"]
+    type = "archive"
+    url = "https://github.com/romkatv/powerlevel10k/archive/610ca4e33874c424acf85b3a533b0a63ba92dfdb.tar.gz"
+    stripComponents = 1
+    exact = true
 
-# ── Plugins (must match the third-party entries in dot_zshrc's plugins=()) ────
 [".config/zsh/custom/plugins/zsh-completions"]
-    type = "git-repo"
-    url = "https://github.com/zsh-users/zsh-completions.git"
-    refreshPeriod = "168h"
-    clone.args = ["--depth", "1"]
+    type = "archive"
+    url = "https://github.com/zsh-users/zsh-completions/archive/b5956035a7307e7e0a87a2f2937ad9c715cca72e.tar.gz"
+    stripComponents = 1
+    exact = true
 
 [".config/zsh/custom/plugins/zsh-autosuggestions"]
-    type = "git-repo"
-    url = "https://github.com/zsh-users/zsh-autosuggestions.git"
-    refreshPeriod = "168h"
-    clone.args = ["--depth", "1"]
+    type = "archive"
+    url = "https://github.com/zsh-users/zsh-autosuggestions/archive/85919cd1ffa7d2d5412f6d3fe437ebdbeeec4fc5.tar.gz"
+    stripComponents = 1
+    exact = true
 
 [".config/zsh/custom/plugins/zsh-syntax-highlighting"]
-    type = "git-repo"
-    url = "https://github.com/zsh-users/zsh-syntax-highlighting.git"
-    refreshPeriod = "168h"
-    clone.args = ["--depth", "1"]
+    type = "archive"
+    url = "https://github.com/zsh-users/zsh-syntax-highlighting/archive/e6683f20e5c38d3e5447f45845d04ddda75d0f23.tar.gz"
+    stripComponents = 1
+    exact = true
 
 [".config/zsh/custom/plugins/zsh-history-substring-search"]
-    type = "git-repo"
-    url = "https://github.com/zsh-users/zsh-history-substring-search.git"
-    refreshPeriod = "168h"
-    clone.args = ["--depth", "1"]
+    type = "archive"
+    url = "https://github.com/zsh-users/zsh-history-substring-search/archive/a0bdb0d47dbaba31dba2db7af8c48a5d9c74049a.tar.gz"
+    stripComponents = 1
+    exact = true
 
 [".config/zsh/custom/plugins/you-should-use"]
-    type = "git-repo"
-    url = "https://github.com/MichaelAquilina/zsh-you-should-use.git"
-    refreshPeriod = "168h"
-    clone.args = ["--depth", "1"]
+    type = "archive"
+    url = "https://github.com/MichaelAquilina/zsh-you-should-use/archive/5f3d129864ee4505043d88c3486224f1d75b692e.tar.gz"
+    stripComponents = 1
+    exact = true
 
 [".config/zsh/custom/plugins/fzf-tab"]
-    type = "git-repo"
-    url = "https://github.com/Aloxaf/fzf-tab.git"
-    refreshPeriod = "168h"
-    clone.args = ["--depth", "1"]
+    type = "archive"
+    url = "https://github.com/Aloxaf/fzf-tab/archive/24105b15714bfec37989ed5c5b6e60f572253019.tar.gz"
+    stripComponents = 1
+    exact = true
