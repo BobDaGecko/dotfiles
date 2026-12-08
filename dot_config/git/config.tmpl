@@ -6,3 +6,10 @@
 	email = {{ .email }}
 [init]
 	defaultBranch = main
+[push]
+	# --force-with-lease alone passes after any background fetch
+	useForceIfIncludes = true
+[safe]
+	# A cloned repo can hide a bare repo whose config runs commands; don't use one
+	# just because the shell is inside it (the default from Git 3.0)
+	bareRepository = explicit

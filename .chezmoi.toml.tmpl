@@ -18,6 +18,11 @@
     bw_email = {{ $bwEmail | quote }}
     is_wsl = {{ $isWsl }}
 
+# Refuse to copy a file with a detected key into this public repo (default: only warn).
+# False positive: `chezmoi add --secrets=ignore FILE`
+[add]
+    secrets = "error"
+
 # `chezmoi merge` defaults to vimdiff, which isn't installed (vim is aliased to nvim)
 [merge]
     command = "nvim"

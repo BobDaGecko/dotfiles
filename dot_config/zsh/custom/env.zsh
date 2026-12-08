@@ -17,11 +17,6 @@ if command -v rbw &> /dev/null; then
   fi
 fi
 
-# GitHub token for MCP servers and http requests (sourced from gh CLI credential store)
-if command -v gh &> /dev/null; then
-  export GITHUB_PERSONAL_ACCESS_TOKEN=$(gh auth token 2>/dev/null)
-fi
-
 # Set up fzf key bindings and fuzzy completion
 if command -v fzf &> /dev/null; then
   source <(fzf --zsh)

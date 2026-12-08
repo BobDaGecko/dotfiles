@@ -69,10 +69,9 @@ alias gca="git commit --amend"
 alias gcane="git commit --amend --no-edit"
 alias gcob="git checkout -b"
 alias gwip="git add --all && git commit -m 'wip'"
-alias gunwip="git log -1 --format='%s' | grep -q 'wip' && git reset HEAD~1"
+alias gunwip="git log -1 --format='%s' | grep -qx 'wip' && git reset HEAD~1"
 
-# Remote
-alias gpf="git push --force-with-lease"
+# Remote (gpf comes from the git plugin: --force-with-lease --force-if-includes)
 alias gpl="git pull"
 alias gup="git pull --rebase"
 alias gfa="git fetch --all --prune"
@@ -85,8 +84,8 @@ alias gst="git stash"
 # Reset / misc — grst overrides plugin's grst=git restore --staged
 alias grst="git restore"
 alias grsth="git reset --hard"
-alias gclean="git clean -fd"
-alias gnuke="git reset --hard && git clean -fd"
+# gclean comes from the git plugin, which asks before deleting untracked files
+alias gnuke="git reset --hard && git clean --interactive -d"
 
 # ── Docker / Self-Hosting ─────────────────────────────────────────────────────
 alias dps="docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'"
@@ -99,7 +98,10 @@ alias dcb="docker compose build"
 alias dcr="docker compose restart"
 alias dcp="docker compose pull"
 alias dce="docker compose exec"
-alias dprune="docker system prune -af"
+alias dprune="docker system prune -a"
+
+# The ubuntu plugin makes `age` run `sudo apt`, hiding the encryption tool
+unalias age 2>/dev/null
 
 # ── System / Misc ─────────────────────────────────────────────────────────────
 alias reload="source ~/.zshrc"

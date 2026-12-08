@@ -74,7 +74,6 @@ plugins=(
   gh
   chezmoi
   rclone
-  git-auto-fetch
 
   # Git
   git
