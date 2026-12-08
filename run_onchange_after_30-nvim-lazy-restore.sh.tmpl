@@ -3,7 +3,10 @@
 # Pins Neovim plugins to the committed lazy-lock.json so every machine runs
 # the same plugin versions. After `:Lazy update` on one machine, run
 # `chezmoi re-add ~/.config/nvim/lazy-lock.json` and commit.
+#
+# Runs again when one of these changes:
 # lazy-lock.json hash: {{ include "dot_config/nvim/lazy-lock.json" | sha256sum }}
+# nvim installed: {{ if stat (joinPath .chezmoi.homeDir ".local/share/mise/shims/nvim") }}yes{{ else }}no{{ end }}
 set -eu
 
 MISE="$HOME/.local/bin/mise"
@@ -12,5 +15,26 @@ if [ ! -x "$MISE" ] || ! "$MISE" which nvim >/dev/null 2>&1; then
   exit 0
 fi
 
-"$MISE" exec -- nvim --headless "+Lazy! restore" +qa
+WANT={{ joinPath .chezmoi.sourceDir "dot_config/nvim/lazy-lock.json" | quote }}
+LOCK="$HOME/.config/nvim/lazy-lock.json"
+
+# The timeout is for lazy.lua, which waits for a key press if it can't clone lazy.nvim.
+restore() {
+  timeout 600 "$MISE" exec -- nvim --headless "+Lazy! restore" +qa </dev/null
+}
+
+# When plugins are missing, lazy.nvim installs them and rewrites the lock file
+# before `restore` runs, which would pin whatever it just installed. So the
+# first pass installs, then the committed lock goes back and is restored.
+restore
+cp "$WANT" "$LOCK"
+restore
+
+# nvim exits 0 even when a plugin failed, but lazy.nvim records the commits that
+# are really checked out. Failing here makes chezmoi try again on the next apply.
+if ! cmp -s "$WANT" "$LOCK"; then
+  cp "$WANT" "$LOCK"
+  echo "nvim-lazy-restore: some plugins don't match lazy-lock.json, see the errors above" >&2
+  exit 1
+fi
 {{ end -}}

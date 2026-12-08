@@ -1,7 +1,10 @@
 {{ if eq .chezmoi.os "linux" -}}
 #!/bin/bash
 # Installs everything in ~/.config/mise/config.toml.
+#
+# Runs again when one of these changes:
 # config.toml hash: {{ include "dot_config/mise/config.toml" | sha256sum }}
+# mise installed: {{ if stat (joinPath .chezmoi.homeDir ".local/bin/mise") }}yes{{ else }}no{{ end }}
 set -eu
 
 MISE="$HOME/.local/bin/mise"
