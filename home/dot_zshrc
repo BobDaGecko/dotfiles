@@ -105,6 +105,17 @@ path=(
 )
 typeset -U path  # deduplicate
 
+# Leave out plugins whose tool isn't installed: some print a warning at every
+# start, the others add aliases that can't work. (plugin name, its command)
+for _plugin _tool in \
+  direnv direnv  thefuck thefuck  eza eza  mise mise  zoxide zoxide  rbw rbw \
+  gh gh  chezmoi chezmoi  rclone rclone  golang go  node node  npm npm \
+  python python3  pip pip  rust cargo  docker docker  docker-compose docker
+do
+  [[ -x "${commands[$_tool]}" ]] || plugins=(${plugins:#$_plugin})
+done
+unset _plugin _tool
+
 # zoxide: replace 'z' with 'cd' for familiar muscle memory
 export ZOXIDE_CMD_OVERRIDE=cd
 
@@ -118,3 +129,6 @@ source $ZSH/oh-my-zsh.sh
 
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
+
+# Only servers have this file. It changes settings from both lines above.
+[[ ! -f ~/.config/zsh/server.zsh ]] || source ~/.config/zsh/server.zsh

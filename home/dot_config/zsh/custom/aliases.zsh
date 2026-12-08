@@ -8,12 +8,14 @@ alias mkcd="take"
 
 # ── eza (ls replacement) ──────────────────────────────────────────────────────
 # eza plugin (loaded first) adds ldot, lS, lT, lD — these override its ls/ll/la
-alias ls="eza --group-directories-first"
-alias l="eza -lh --group-directories-first --git"
-alias ll="eza -lah --group-directories-first --git"
-alias la="eza -a --group-directories-first"
-alias tree="eza --tree --group-directories-first"
-alias treeic="eza --tree --icons=always --group-directories-first"
+if command -v eza &>/dev/null; then
+  alias ls="eza --group-directories-first"
+  alias l="eza -lh --group-directories-first --git"
+  alias ll="eza -lah --group-directories-first --git"
+  alias la="eza -a --group-directories-first"
+  alias tree="eza --tree --group-directories-first"
+  alias treeic="eza --tree --icons=always --group-directories-first"
+fi
 
 # ── bat (cat replacement) ─────────────────────────────────────────────────────
 if command -v bat &>/dev/null; then
@@ -40,9 +42,11 @@ if command -v dust &>/dev/null; then
 fi
 
 # ── Editors ───────────────────────────────────────────────────────────────────
-alias v="nvim"
-alias vi="nvim"
-alias vim="nvim"
+if command -v nvim &>/dev/null; then
+  alias v="nvim"
+  alias vi="nvim"
+  alias vim="nvim"
+fi
 
 # ── lazygit / lazydocker ──────────────────────────────────────────────────────
 alias lg="lazygit"

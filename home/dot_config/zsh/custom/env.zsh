@@ -1,5 +1,9 @@
-# Language Environment
-export LANG=en_US.UTF-8
+# Language Environment. A locale that isn't installed makes programs print warnings.
+if locale -a 2>/dev/null | grep -qix 'en_US\.utf-\?8'; then
+  export LANG=en_US.UTF-8
+else
+  export LANG=C.UTF-8
+fi
 
 # Default Editor
 if command -v nvim &> /dev/null; then
