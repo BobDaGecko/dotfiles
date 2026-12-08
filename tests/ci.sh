@@ -62,7 +62,8 @@ check "the second run doesn't install, download or save anything" "" "$(grep -E 
 check "chezmoi status is empty" "" "$(as_user 'chezmoi status 2>&1')"
 check "no tool is missing" "" "$(as_user 'mise ls --missing 2>&1')"
 check "mise.lock is unchanged" "" "$(as_user 'cmp ~/.config/mise/mise.lock ~/.local/share/chezmoi/home/dot_config/mise/mise.lock 2>&1')"
-check "zsh starts without a message" "" "$(as_user 'zsh -i -c exit 2>&1')"
+# script gives zsh a terminal, which GitHub's runner doesn't have
+check "zsh starts without a message" "" "$(as_user 'script -qec "zsh -i -c exit > ~/zsh.out 2>&1" /dev/null; cat ~/zsh.out')"
 check "Neovim starts without a message" "" "$(as_user 'nvim --headless +qa 2>&1')"
 scripts=$(as_user 'for f in ~/.local/share/chezmoi/home/run_*.tmpl; do chezmoi execute-template < "$f" > ~/script.sh; [ ! -s ~/script.sh ] || shellcheck ~/script.sh; done 2>&1')
 check "the rendered scripts pass shellcheck" "" "$scripts"
