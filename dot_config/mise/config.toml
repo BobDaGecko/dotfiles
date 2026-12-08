@@ -1,5 +1,6 @@
 [tools]
 bat = "latest"
+bitwarden-secrets-manager = "2.1.0"
 claude = "latest"
 direnv = "latest"
 eza = "latest"

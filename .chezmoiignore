@@ -1,6 +1,7 @@
 # Ignore admin files so they don't get copied to $HOME
 README.md
 bootstrap.sh
+tests
 
 {{ if eq .chezmoi.os "windows" }}
 # Windows isn't applied from this repo yet; keep zsh-land out of C:\Users
@@ -9,4 +10,5 @@ bootstrap.sh
 .oh-my-zsh
 .config/zsh
 .config/rbw
+.local/bin/with-secrets
 {{ end }}

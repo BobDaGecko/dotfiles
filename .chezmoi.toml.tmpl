@@ -8,6 +8,8 @@
 {{- $email := promptStringOnce . "email" "Git author email" "dev@bobdagecko.dev" -}}
 {{- /* Bitwarden login email for rbw. Kept out of the repo since it's public. */ -}}
 {{- $bwEmail := promptStringOnce . "bw_email" "Bitwarden email (for rbw)" -}}
+{{- /* Read by ~/.local/bin/with-secrets. Not a secret, but kept out of the public repo. */ -}}
+{{- $bwsDevProjectId := promptStringOnce . "bws_dev_project_id" "Secrets Manager 'dev' project ID (blank to skip)" "" -}}
 
 {{- /* WSL kernels report "microsoft" in their release string */ -}}
 {{- $isWsl := and (eq .chezmoi.os "linux") (.chezmoi.kernel.osrelease | lower | contains "microsoft") -}}
@@ -16,6 +18,7 @@
     name = {{ $name | quote }}
     email = {{ $email | quote }}
     bw_email = {{ $bwEmail | quote }}
+    bws_dev_project_id = {{ $bwsDevProjectId | quote }}
     is_wsl = {{ $isWsl }}
 
 # Refuse to copy a file with a detected key into this public repo (default: only warn).
