@@ -1,0 +1,9 @@
+{{ if eq .chezmoi.os "windows" }}
+# Windows isn't applied from this repo yet; keep zsh-land out of C:\Users
+.zshrc
+.p10k.zsh
+.oh-my-zsh
+.config/zsh
+.config/rbw
+.local/bin/with-secrets
+{{ end }}

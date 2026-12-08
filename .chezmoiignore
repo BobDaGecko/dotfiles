@@ -1,14 +1,4 @@
-# Ignore admin files so they don't get copied to $HOME
-README.md
-bootstrap.sh
-tests
-
-{{ if eq .chezmoi.os "windows" }}
-# Windows isn't applied from this repo yet; keep zsh-land out of C:\Users
-.zshrc
-.p10k.zsh
-.oh-my-zsh
-.config/zsh
-.config/rbw
-.local/bin/with-secrets
-{{ end }}
+# chezmoi reads home/ (see .chezmoiroot), not this folder. This file is for a
+# machine whose `chezmoi update` pulls the move into home/: that one run still
+# looks here and would create ~/home. The next run applies normally.
+**

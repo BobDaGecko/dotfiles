@@ -15,7 +15,7 @@ mkdir -p "$BIN" "$T/work dir"
 
 render() { # render PROJECT_ID_JSON > script
     chezmoi execute-template --source "$REPO" --config /dev/null --config-format toml \
-        --override-data "$1" < "$REPO/dot_local/bin/executable_with-secrets.tmpl"
+        --override-data "$1" < "$REPO/home/dot_local/bin/executable_with-secrets.tmpl"
 }
 render '{"bws_dev_project_id":"proj-123"}' > "$BIN/with-secrets"
 render '{}' > "$BIN/with-secrets-unset"

@@ -17,6 +17,8 @@ This flexibility is achieved by orchestrating three primary tools:
 
 ## What's in here
 
+Everything chezmoi manages is in `home/` (`.chezmoiroot` points there), and the paths below are inside it. Files at the top of the repo never reach `$HOME`.
+
 | Source path | Becomes | Notes |
 | :--- | :--- | :--- |
 | `.chezmoi.toml.tmpl` | `~/.config/chezmoi/chezmoi.toml` | Asks once per machine: git name/email, Bitwarden email, Secrets Manager project ID. Detects WSL (`is_wsl`). |
