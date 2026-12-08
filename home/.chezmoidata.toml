@@ -1,0 +1,6 @@
+# Used when a machine's own config (~/.config/chezmoi/chezmoi.toml) doesn't have
+# the value yet, so a PC that hasn't run `chezmoi init` again keeps working.
+is_server = false
+server_name = ""
+server_secrets = false
+bws_dev_project_id = ""

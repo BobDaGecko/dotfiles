@@ -1,0 +1,21 @@
+# Tools for every machine, servers included. `mise use -g` writes to config.toml
+# instead, which servers don't get, so move a tool here to have it everywhere.
+#
+# "latest" means the version in mise.lock. `mise upgrade` moves it there.
+min_version = "2026.10.19" # older versions write a different lock format
+
+[settings]
+lockfile = true
+lockfile_platforms = ["linux-x64"]
+
+[tools]
+bat = "latest"
+claude = "latest"
+eza = "latest"
+fd = "latest"
+fzf = "latest"
+jq = "latest"
+lazygit = "latest"
+neovim = "latest"
+ripgrep = "latest"
+zoxide = "latest"

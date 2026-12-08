@@ -1,9 +1,15 @@
 {{ if eq .chezmoi.os "linux" -}}
 #!/bin/bash
-# Installs everything in ~/.config/mise/config.toml.
+# Installs the tools in ~/.config/mise at the versions in mise.lock.
 #
 # Runs again when one of these changes:
+{{ range (glob (joinPath .chezmoi.sourceDir "dot_config/mise/conf.d/*.toml")) -}}
+# {{ base . }} hash: {{ include . | sha256sum }}
+{{ end -}}
+{{ if not .is_server -}}
 # config.toml hash: {{ include "dot_config/mise/config.toml" | sha256sum }}
+{{ end -}}
+# mise.lock hash: {{ include "dot_config/mise/mise.lock" | sha256sum }}
 # mise installed: {{ if stat (joinPath .chezmoi.homeDir ".local/bin/mise") }}yes{{ else }}no{{ end }}
 set -eu
 
@@ -13,7 +19,12 @@ if [ ! -x "$MISE" ]; then
   exit 0
 fi
 
-"$MISE" install --yes
+# An older mise can't read the lock file and refuses to do anything else
+if "$MISE" ls 2>&1 | grep -q 'is required, but you are using'; then
+  "$MISE" self-update --yes --no-plugins {{ (include "dot_config/mise/conf.d/00-common.toml" | fromToml).min_version }}
+fi
+
+"$MISE" install --locked --yes
 
 # rust-analyzer for Neovim's lang.rust extra (rustaceanvim wants it on PATH, not from Mason).
 # mise's rust is rustup-backed, so add the component to the active toolchain.

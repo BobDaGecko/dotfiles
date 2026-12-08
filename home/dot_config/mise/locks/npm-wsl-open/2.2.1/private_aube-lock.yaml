@@ -1,0 +1,23 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      wsl-open:
+        specifier: 2.2.1
+        version: 2.2.1
+
+packages:
+
+  wsl-open@2.2.1:
+    resolution: {integrity: sha512-gzVrd89BjP4Vvytv90Lkeii64+I1MstBJoildxeQmTyT4NZR/dIHIPdr8VKHnOXGZCS1LpGN97jWiQpLHY0yfA==}
+    hasBin: true
+
+snapshots:
+
+  wsl-open@2.2.1: {}
