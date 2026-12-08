@@ -1,0 +1,14 @@
+# Only on servers. Loaded at the end of ~/.zshrc.
+
+# One wrong answer here deletes every image that isn't running
+unalias dprune 2>/dev/null
+
+# mise installs the version in mise.lock
+export DISABLE_AUTOUPDATER=1 # Claude Code
+{{- if .server_name }}
+
+# The name to show instead of the hostname, in the prompt and the terminal title.
+# From ~/.config/chezmoi/chezmoi.toml, because the dotfiles repo is public.
+typeset -g POWERLEVEL9K_CONTEXT_{TEMPLATE,ROOT_TEMPLATE,REMOTE_TEMPLATE,REMOTE_SUDO_TEMPLATE}='%n@{{ .server_name }}'
+ZSH_THEME_TERM_TITLE_IDLE='%n@{{ .server_name }}:%~'
+{{- end }}

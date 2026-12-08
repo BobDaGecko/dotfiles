@@ -4,12 +4,28 @@
   `chezmoi init --prompt` to answer them again.
 */ -}}
 
-{{- $name := promptStringOnce . "name" "Git author name" "bobdagecko" -}}
-{{- $email := promptStringOnce . "email" "Git author email" "dev@bobdagecko.dev" -}}
+{{- $isServer := promptBoolOnce . "is_server" "Is this a server" false -}}
+{{- $name := "bobdagecko" -}}
+{{- $email := "dev@bobdagecko.dev" -}}
+{{- $bwEmail := "" -}}
+{{- $bwsDevProjectId := "" -}}
+{{- $serverName := "" -}}
+{{- $serverSecrets := false -}}
+{{- if $isServer -}}
+{{- /* Shown by the prompt and the terminal title. Kept out of the repo since it's public. */ -}}
+{{-   $serverName = promptStringOnce . "server_name" "Name to show instead of the hostname (blank to show the hostname)" "" -}}
+{{-   if not (regexMatch "^[A-Za-z0-9._-]*$" $serverName) -}}
+{{-     fail "the server name may only contain letters, digits, dots, dashes and underscores" -}}
+{{-   end -}}
+{{-   $serverSecrets = promptBoolOnce . "server_secrets" "Install with-secrets for root" false -}}
+{{- else -}}
+{{-   $name = promptStringOnce . "name" "Git author name" $name -}}
+{{-   $email = promptStringOnce . "email" "Git author email" $email -}}
 {{- /* Bitwarden login email for rbw. Kept out of the repo since it's public. */ -}}
-{{- $bwEmail := promptStringOnce . "bw_email" "Bitwarden email (for rbw)" -}}
+{{-   $bwEmail = promptStringOnce . "bw_email" "Bitwarden email (for rbw)" -}}
 {{- /* Read by ~/.local/bin/with-secrets. Not a secret, but kept out of the public repo. */ -}}
-{{- $bwsDevProjectId := promptStringOnce . "bws_dev_project_id" "Secrets Manager 'dev' project ID (blank to skip)" "" -}}
+{{-   $bwsDevProjectId = promptStringOnce . "bws_dev_project_id" "Secrets Manager 'dev' project ID (blank to skip)" "" -}}
+{{- end -}}
 
 {{- /* WSL kernels report "microsoft" in their release string */ -}}
 {{- $isWsl := and (eq .chezmoi.os "linux") (.chezmoi.kernel.osrelease | lower | contains "microsoft") -}}
@@ -17,8 +33,14 @@
 [data]
     name = {{ $name | quote }}
     email = {{ $email | quote }}
+    is_server = {{ $isServer }}
+{{- if $isServer }}
+    server_name = {{ $serverName | quote }}
+    server_secrets = {{ $serverSecrets }}
+{{- else }}
     bw_email = {{ $bwEmail | quote }}
     bws_dev_project_id = {{ $bwsDevProjectId | quote }}
+{{- end }}
     is_wsl = {{ $isWsl }}
 
 # Refuse to copy a file with a detected key into this public repo (default: only warn).

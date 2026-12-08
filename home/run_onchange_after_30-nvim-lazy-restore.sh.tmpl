@@ -16,7 +16,13 @@ if [ ! -x "$MISE" ] || ! "$MISE" which nvim >/dev/null 2>&1; then
 fi
 
 WANT={{ joinPath .chezmoi.sourceDir "dot_config/nvim/lazy-lock.json" | quote }}
+{{ if .is_server -}}
+LOCK="$HOME/.local/state/nvim/lazy-lock.json" # see lua/config/lazy.lua
+mkdir -p "$(dirname "$LOCK")"
+cp "$WANT" "$LOCK"
+{{- else -}}
 LOCK="$HOME/.config/nvim/lazy-lock.json"
+{{- end }}
 
 # The timeout is for lazy.lua, which waits for a key press if it can't clone lazy.nvim.
 restore() {
@@ -32,7 +38,14 @@ restore
 
 # nvim exits 0 even when a plugin failed, but lazy.nvim records the commits that
 # are really checked out. Failing here makes chezmoi try again on the next apply.
+{{ if .is_server -}}
+# A server has only some of the plugins, so: none missing, and every one it has
+# is in the committed lock at the same commit.
+missing=$("$MISE" exec -- nvim --headless "+lua for _, p in ipairs(require('lazy').plugins()) do if not p._.installed then io.write(p.name .. ' ') end end" +qa 2>&1 </dev/null)
+if [ -n "$missing" ] || sed 's/,$//' "$LOCK" | grep -vxFf <(sed 's/,$//' "$WANT"); then
+{{- else -}}
 if ! cmp -s "$WANT" "$LOCK"; then
+{{- end }}
   cp "$WANT" "$LOCK"
   echo "nvim-lazy-restore: some plugins don't match lazy-lock.json, see the errors above" >&2
   exit 1

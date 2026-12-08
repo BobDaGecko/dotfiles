@@ -11,3 +11,25 @@
 .config/rbw
 .local/bin/with-secrets
 {{ end }}
+
+{{ if .is_server }}
+# No vault, no language tooling, and nothing that needs a compiler
+.config/rbw
+.local/bin/with-secrets
+.config/mise/config.toml
+.config/mise/locks
+.config/nvim/lazyvim.json
+.config/nvim/lua/plugins/agentic.lua
+.config/nvim/lua/plugins/lsp.lua
+.config/nvim/lua/plugins/markdown-preview.lua
+.config/nvim/lua/plugins/snacks-image.lua
+.config/nvim/lua/plugins/yanky.lua
+10-install-packages.sh
+setup-wsl-interop.sh
+{{ else }}
+.config/zsh/server.zsh
+.config/nvim/lazyvim-server.json
+.config/nvim/lua/plugins/server.lua
+10-install-server-packages.sh
+40-install-server-secrets.sh
+{{ end }}

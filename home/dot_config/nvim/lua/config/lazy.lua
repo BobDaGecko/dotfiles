@@ -14,7 +14,17 @@ if not (vim.uv or vim.loop).fs_stat(lazypath) then
 end
 vim.opt.rtp:prepend(lazypath)
 
+-- Only servers have this file: a short list of extras, next to lua/plugins/server.lua
+local server_json = vim.fn.stdpath("config") .. "/lazyvim-server.json"
+local is_server = vim.uv.fs_stat(server_json) ~= nil
+if is_server then
+  vim.g.lazyvim_json = server_json
+end
+
 require("lazy").setup({
+  -- A server has fewer plugins, and lazy.nvim would remove the others from the
+  -- shared lock file. So it works on a copy, made by the restore script.
+  lockfile = is_server and vim.fn.stdpath("state") .. "/lazy-lock.json" or nil,
   spec = {
     -- add LazyVim and import its plugins
     { "LazyVim/LazyVim", import = "lazyvim.plugins" },
@@ -32,7 +42,7 @@ require("lazy").setup({
   },
   install = { colorscheme = { "tokyonight", "habamax" } },
   checker = {
-    enabled = true, -- check for plugin updates periodically
+    enabled = not is_server, -- check for plugin updates periodically
     notify = false, -- notify on update
   }, -- automatically check for plugin updates
   performance = {
