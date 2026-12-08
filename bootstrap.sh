@@ -161,7 +161,14 @@ preview() {
   say "Files to create"
   "${chezmoi[@]}" status --exclude=scripts,externals,dirs | sed -n 's/^.A /  ~\//p'
   say "Files to replace or delete (saved first)"
-  "${chezmoi[@]}" status --exclude=scripts,dirs | sed -n 's/^.[MD] /  ~\//p' | grep . || echo "  none"
+  # One line for each download from .chezmoiexternal.toml, which can have hundreds of files
+  "${chezmoi[@]}" status --exclude=scripts,dirs | sed -n 's/^.[MD] //p' | awk '
+    match($0, /^(\.oh-my-zsh|\.config\/zsh\/custom\/(plugins|themes)\/[^\/]+)\//) {
+      count[substr($0, 1, RLENGTH)]++
+      next
+    }
+    { print "  ~/" $0 }
+    END { for (dir in count) print "  ~/" dir " (" count[dir] " files)" }' | grep . || echo "  none"
   say "zsh code to download, each at a fixed commit"
   sed -n 's/^ *url = "\(.*\)"/  \1/p' "$SOURCE/home/.chezmoiexternal.toml"
   say "Tools to install to ~/.local/share/mise"
@@ -317,6 +324,8 @@ Your login shell is unchanged. Try the new one first:
 If it works, make it your login shell. Keep this session open until a second login worked:
   chsh -s /usr/bin/zsh
 END
+  else
+    echo "zsh is already your login shell. Keep this session open until a second login worked."
   fi
 }
 

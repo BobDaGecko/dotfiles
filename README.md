@@ -97,14 +97,23 @@ Run it again without `--preview` to do it. The commit is in there twice: once fo
 
 **sudo** is used for two things: installing those of `ca-certificates curl git unzip zsh` (and `python3` with `--secrets`) that are missing, and with `--secrets` copying `bws` and `with-secrets` to `/usr/local/bin`.
 
-**The login shell** stays as it is. Try `zsh -l` first. If it works, run `chsh -s /usr/bin/zsh`, and keep the session open until a second login has worked.
+**The login shell** stays as it is. Try `zsh -l` first. If it works, run `chsh -s /usr/bin/zsh`, and keep the session open until a second login has worked. If zsh is the login shell already, the new setup is live at the next login, so keep the session open from the start.
+
+**If the server is already in use:**
+
+* `~/.zshrc` gets replaced. Put your own settings for this machine (`PATH`, aliases, functions) in `~/.config/zsh/custom/local.zsh` before the setup. It loads after the aliases in this repo, so yours win, and chezmoi leaves it alone.
+* Aliases like `dcup` and `dcdown` work on the compose file in the current folder. Check that yours didn't mean another one.
+* An existing chezmoi or mise is kept, also when you go back to an older commit. mise is updated only if it's too old for the lock file.
+* Tools in an existing `~/.config/mise/config.toml` stay, but each must be in this repo's `mise.lock`, or the setup stops and names it.
 
 ### Keys for programs on a server
 
-The server has its own Secrets Manager token, which can only read the `servers` project. Only root can read the token, so nothing that runs as you, including Claude Code, can use it without your sudo password. Set it up once:
+The server has its own Secrets Manager token, which can only read the `servers` project. Only root can read the token, so a program that runs as you, including Claude Code, needs your sudo password to use it. **That protection is gone if your user can become root in another way**, such as membership of the `docker` group (a container can read every file on the server) or sudo without a password. Then treat every key in `servers` as readable by anything that runs as you.
+
+Set it up once:
 
 1. Secrets Manager → **Machine accounts** → `servers`, with **Can read** on the project `servers` and nothing else. Create one **access token per server**, named after it, so each can be revoked alone.
-2. On the server, `sudo with-secrets --setup` asks for the project ID and the token, checks them with Bitwarden, and stores the token encrypted in `/etc/credstore.encrypted`.
+2. On the server, `sudo with-secrets --setup` asks for the project ID and the token, checks them with Bitwarden, and stores the token encrypted in `/etc/credstore.encrypted`. If your Bitwarden account isn't in the US region, set the region in root's `~/.config/bws/config` first.
 
 Then use it like on a PC, with sudo in front. The command itself runs as you, with only the keys you named:
 
@@ -156,7 +165,7 @@ Then run the setup command again with the new `COMMIT`, first with `--preview`. 
 ### Removing it from a server
 
 1. If zsh is the login shell: `chsh -s /bin/bash`, and check that a new login works.
-2. Delete `~/.zshrc`, `~/.p10k.zsh`, `~/.config/git/{config,ignore}`, `~/.oh-my-zsh` and `~/.config/zsh`. Leave `~/.gitconfig`: the setup never changes one that exists, so it isn't in the backup.
+2. Copy `~/.config/zsh/custom/local.zsh` somewhere else if you made one. Then delete `~/.zshrc`, `~/.p10k.zsh`, `~/.config/git/{config,ignore}`, `~/.oh-my-zsh` and `~/.config/zsh`. Leave `~/.gitconfig`: the setup never changes one that exists, so it isn't in the backup.
 3. Delete `~/.local/share/{chezmoi,mise,nvim}`, `~/.local/state/{mise,nvim}`, `~/.config/{chezmoi,mise,nvim}`, `~/.cache/{chezmoi,mise,nvim,oh-my-zsh,gitstatus}`, `~/.cache/p10k-*` and `~/.local/bin/{chezmoi,mise}`.
 4. Last, `tar -xzf ~/dotfiles-backup-DATE.tar.gz -C ~` puts your old files back. Use the oldest backup if there are several.
 5. If it was set up with `--secrets`, remove that too (see [above](#keys-for-programs-on-a-server)).
