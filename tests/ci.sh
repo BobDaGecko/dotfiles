@@ -41,7 +41,9 @@ chown -R "$TESTER:" "/home/$TESTER"
 ref=$(git -C "$REPO" rev-parse HEAD)
 
 echo "== scripts"
-check "shellcheck" "" "$(shellcheck "$REPO"/bootstrap.sh "$REPO"/scripts/*.sh "$REPO"/tests/*.sh)"
+# The scripts in ~/.local/bin that aren't templates (those are checked once rendered, below)
+mapfile -t bin_scripts < <(find "$REPO/home/dot_local/bin" -name 'executable_*' ! -name '*.tmpl')
+check "shellcheck" "" "$(shellcheck "$REPO"/bootstrap.sh "$REPO"/scripts/*.sh "$REPO"/tests/*.sh "$REPO"/tests/checks/*.sh "${bin_scripts[@]}")"
 
 if [ "$MACHINE" = server ]; then
   setup="bash ~/bootstrap.sh --server --secrets --name shown-name --repo ~/remote.git --ref $ref"
@@ -84,6 +86,14 @@ else
   echo "== with-secrets on a PC"
   as_user 'git clone --quiet ~/remote.git ~/dotfiles && bash ~/dotfiles/tests/with-secrets.sh' || failed=1
 fi
+
+# Each piece adds its own checks in tests/checks/NAME.sh. They run here with
+# check, as_user, MACHINE and REPO, and on a PC with tests/local-checks.sh.
+for f in "$REPO"/tests/checks/*.sh; do
+  echo "== $(basename "$f" .sh)"
+  # shellcheck source=/dev/null
+  . "$f"
+done
 
 [ "$failed" = 0 ] && echo "All checks passed."
 exit "$failed"
