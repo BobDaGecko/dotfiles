@@ -25,18 +25,23 @@ Everything chezmoi manages is in `home/` (`.chezmoiroot` points there), and the 
 | `.chezmoidata.toml` | — | Defaults for machines that haven't been asked yet. |
 | `.chezmoiignore` | — | Which files only a PC or only a server gets. |
 | `.chezmoiexternal.toml` | `~/.oh-my-zsh`, `~/.config/zsh/custom/{plugins,themes}/*` | oh-my-zsh, Powerlevel10k and the 6 third-party zsh plugins, each at a fixed commit. |
-| `dot_zshrc`, `dot_p10k.zsh` | `~/.zshrc`, `~/.p10k.zsh` | `ZSH_CUSTOM=~/.config/zsh/custom`. |
-| `dot_config/zsh/custom/*.zsh` | `~/.config/zsh/custom/` | `aliases.zsh`, `env.zsh` (rbw SSH agent, fzf, editor), `keybindings.zsh`. |
+| `dot_zshrc`, `dot_p10k.zsh` | `~/.zshrc`, `~/.p10k.zsh` | `ZSH_CUSTOM=~/.config/zsh/custom`. Agent shells (non-interactive, or `CLAUDECODE` set) get no aliases and no zoxide `cd`. |
+| `dot_config/zsh/custom/*.zsh` | `~/.config/zsh/custom/` | `aliases.zsh` (your shells only: tmux `t`/`ta`/`tl`/`tk`/`tf`, sesh `s`, Claude `cs`/`clc`/`clr`, WSL `winopen`/`reveal`), `env.zsh` (rbw SSH agent, fzf, editor), `keybindings.zsh` (Esc Esc = sudo, Shift+Enter from Windows Terminal = Enter). Every line has a note that `dots` shows. |
+| `dot_config/tmux/tmux.conf.tmpl` | `~/.config/tmux/tmux.conf` | tmux from the distro (3.5a on Debian 13). Prefix Ctrl+Space on a PC, Ctrl+B on a server (dark red, `SERVER` badge), so the two nest. `prefix ?` lists every key, `prefix /` opens `dots`. |
+| `dot_local/bin/executable_claude-session` | `~/.local/bin/claude-session` | `cs NAME`: opens or creates the tmux session `cl-NAME` running `claude --continue --remote-control` in a folder, one Claude per folder. See [tmux and Claude](#tmux-and-claude). |
+| `dot_local/bin/executable_dots` | `~/.local/bin/dots` | What you have and how to use it: `dots` (searchable list of aliases, keys and tools), `dots tools`, `dots doctor`. |
+| `private_dot_claude/skills/dotfiles/SKILL.md` | `~/.claude/skills/dotfiles/` | Lets Claude answer "how do I … with my dotfiles" from this repo. The only thing managed inside `~/.claude`. |
 | `dot_config/mise/conf.d/00-common.toml` | `~/.config/mise/conf.d/` | Tools for every machine. |
 | `dot_config/mise/config.toml` | `~/.config/mise/config.toml` | Tools for PCs only: languages and CLIs. |
-| `dot_config/mise/mise.lock`, `locks/` | `~/.config/mise/` | The exact version and checksum of every tool. |
-| `dot_config/nvim/` | `~/.config/nvim/` | LazyVim. `markdown-preview.lua` is templated (WSL opens Windows Firefox). |
-| `dot_config/git/` | `~/.config/git/{config,ignore}` | Identity + global ignore. |
+| `dot_config/mise/mise.lock` | `~/.config/mise/` | The exact version and checksum of every tool. |
+| `dot_config/nvim/` | `~/.config/nvim/` | LazyVim. Ctrl+H/J/K/L move across Neovim splits and tmux panes (`smart-splits.lua`). On WSL, `gx` opens files and links in Windows (`lua/config/wsl.lua`). `markdown-preview.lua` is templated (WSL opens Windows Firefox). |
+| `dot_local/bin/executable_nvim-win` | `~/.local/bin/nvim-win` | PC: opens a Windows path in Neovim, for the Explorer menu entry in `windows/`. |
+| `dot_config/git/` | `~/.config/git/{config,ignore}` | Identity, global ignore, and delta as the pager (less, then cat, until mise has installed delta). |
 | `create_empty_dot_gitconfig` | `~/.gitconfig` | Created empty, never overwritten. Catches machine-local `git config --global` writes (e.g. `gh auth setup-git`) so they don't land in the managed XDG file. |
 | `dot_config/rbw/create_config.json.tmpl` | `~/.config/rbw/config.json` | Only created if missing. After that, rbw owns it (`rbw config set ...`). |
 | `dot_local/bin/executable_with-secrets.tmpl` | `~/.local/bin/with-secrets` | Runs a command with named Secrets Manager keys in its environment. On a server: `/usr/local/bin/with-secrets`. |
-| `run_onchange_before_10-install-packages.sh.tmpl` | — | PC: apt/pacman/dnf base packages, then `chsh` to zsh. |
-| `run_onchange_before_10-install-server-packages.sh.tmpl` | — | Server: the few Debian packages it needs, if missing. |
+| `run_onchange_before_10-install-packages.sh.tmpl` | — | PC: apt/pacman/dnf base packages (tmux among them), then `chsh` to zsh. |
+| `run_onchange_before_10-install-server-packages.sh.tmpl` | — | Server: the few Debian packages it needs, if missing. tmux too, but where sudo isn't available it warns and carries on without it. |
 | `run_onchange_after_20-mise-install.sh.tmpl` | — | `mise install --locked` whenever the tools or the lock change. |
 | `run_onchange_after_30-nvim-lazy-restore.sh.tmpl` | — | `Lazy! restore` whenever `lazy-lock.json` changes. |
 | `run_onchange_after_setup-wsl-interop.sh` | — | WSL only: systemd unit that re-registers the `WSLInterop` binfmt handler. |
@@ -44,7 +49,7 @@ Everything chezmoi manages is in `home/` (`.chezmoiroot` points there), and the 
 
 ---
 
-At the top of the repo: `bootstrap.sh` sets up a machine, `scripts/update-zsh.sh` moves the pinned zsh code, and `tests/ci.sh` sets up a server and a PC from zero on GitHub after every push.
+At the top of the repo: `bootstrap.sh` sets up a machine, `scripts/update-zsh.sh` moves the pinned zsh code, and `tests/ci.sh` sets up a server and a PC from zero on GitHub after every push. Each feature's checks are in `tests/checks/`; `tests/local-checks.sh pc|server` runs them on a PC without root, in a throwaway home made by `tests/sandbox.sh`. `windows/` holds what you set up on Windows by hand, and `docs/USAGE.md` is the guide to using all of it.
 
 ---
 
@@ -95,13 +100,14 @@ Run it again without `--preview` to do it. The commit is in there twice: once fo
 | `--name NAME` | What the prompt and the terminal title show instead of the hostname. Asked if missing. Stored only on the server. |
 | `--secrets` | Also install `bws` and `with-secrets` for root. Leave it out if no program there needs a key. |
 
-**sudo** is used for two things: installing those of `ca-certificates curl git unzip zsh` (and `python3` with `--secrets`) that are missing, and with `--secrets` copying `bws` and `with-secrets` to `/usr/local/bin`.
+**sudo** is used for two things: installing those of `ca-certificates curl git tmux unzip zsh` (and `python3` with `--secrets`) that are missing, and with `--secrets` copying `bws` and `with-secrets` to `/usr/local/bin`.
 
 **The login shell** stays as it is. Try `zsh -l` first. If it works, run `chsh -s /usr/bin/zsh`, and keep the session open until a second login has worked. If zsh is the login shell already, the new setup is live at the next login, so keep the session open from the start.
 
 **If the server is already in use:**
 
-* `~/.zshrc` gets replaced. Put your own settings for this machine (`PATH`, aliases, functions) in `~/.config/zsh/custom/local.zsh` before the setup. It loads after the aliases in this repo, so yours win, and chezmoi leaves it alone.
+* `~/.zshrc` gets replaced. Put your own settings for this machine (`PATH`, aliases, functions) in `~/.config/zsh/custom/local.zsh` before the setup. It loads after the aliases in this repo, so yours win, and chezmoi leaves it alone. Aliases reach only your own shells: Claude Code's agent shells get none, including yours from `local.zsh`. Functions there do reach agents, so guard any that replace a command with `[[ -o interactive && -z $CLAUDECODE ]] || return`.
+* A `~/.tmux.conf` from before still loads, ahead of this repo's `~/.config/tmux/tmux.conf`. Move it aside once anything you still want from it is in a PR to this repo.
 * Aliases like `dcup` and `dcdown` work on the compose file in the current folder. Check that yours didn't mean another one.
 * An existing chezmoi or mise is kept, also when you go back to an older commit. mise is updated only if it's too old for the lock file.
 * Tools in an existing `~/.config/mise/config.toml` stay, but each must be in this repo's `mise.lock`, or the setup stops and names it.
@@ -185,13 +191,30 @@ chezmoi cd                 # drop into the repo to commit/push
 
 Gotchas:
 
-* `mise use -g <tool>` and `mise upgrade` change the live files in `~/.config/mise`. Follow them with `chezmoi re-add ~/.config/mise` and, if an npm tool changed, `chezmoi add ~/.config/mise/locks`. A tool that servers should have too goes in `conf.d/00-common.toml`.
+* New tools are pinned to an exact version. To move one, change it in `conf.d/00-common.toml` or `config.toml` and run `mise lock -g TOOL`; `mise upgrade` only moves the `latest` entries.
+* `mise use -g <tool>` and `mise upgrade` change the live files in `~/.config/mise`. Follow them with `chezmoi re-add ~/.config/mise` and, if an npm tool was added, `chezmoi add ~/.config/mise/locks`. A tool that servers should have too goes in `conf.d/00-common.toml`.
 * The tools stay at the versions in `mise.lock` until someone runs `mise upgrade`. The zsh code stays at its commits until someone runs `scripts/update-zsh.sh`, which prints a link to each change.
 * If `chezmoi` says that a file in `~/.oh-my-zsh` or `~/.config/zsh/custom/{plugins,themes}` has changed, choose `overwrite`. It asks that when an update brings back a file that an earlier one had deleted.
 * After `:Lazy update` in Neovim, `chezmoi re-add ~/.config/nvim/lazy-lock.json` so other machines pin the same versions.
 * Adding a third-party zsh plugin means editing **both** `plugins=()` in `dot_zshrc` and `.chezmoiexternal.toml`. A plugin for a tool also goes in the list below `plugins=()`, so machines without the tool skip it.
 * `rbw` must be unlocked (`rbw unlock`) before `git push`/`ssh` will find a key.
 * Machine without rbw yet? Run `bootstrap.sh` again without `--no-rbw`, or pull over HTTPS: `chezmoi git -- remote set-url origin https://github.com/bobdagecko/dotfiles.git`.
+
+Not sure what's there? `dots` lists every alias, key and tool with a note, `dots doctor` checks this machine, and [docs/USAGE.md](docs/USAGE.md) walks through a day with tmux, Claude and Neovim. Claude sessions can answer from the repo too (the `dotfiles` skill).
+
+---
+
+## tmux and Claude
+
+`cs NAME` (in the folder you want) starts Claude in the tmux session `cl-NAME`, with Remote Control on, or attaches to it if it's already running. Inside tmux, prefix `C` does the same. Claude keeps running when SSH drops or you switch devices: run `cs NAME` again from any machine, or carry on through Remote Control. After a reboot, `cs NAME` continues the last conversation in that folder. Only one Claude runs per folder, because two would write to the same conversation. `CLAUDE_SESSION_RC=0 cs NAME` leaves Remote Control off.
+
+Settings that live in each machine's `~/.claude/settings.json` (set them with `/config`; this repo doesn't manage that file, because Claude writes to it too):
+
+* `cleanupPeriodDays`: transcripts older than this (default 30) are deleted, and `--continue` can't find them. On a server, set it to 365 or so.
+* `preferredNotifChannel: "terminal_bell"`: a waiting Claude rings the bell, which tmux shows in the window list and Windows Terminal turns into a sound and taskbar flash (`windows/terminal.md`).
+* Phone notifications: `/config` → push when actions are required (needs Remote Control).
+
+`dots doctor` warns about the first two.
 
 ---
 
@@ -286,6 +309,8 @@ Chezmoi is **not** applied on the Windows side yet (`.chezmoiignore` keeps zsh f
 
 WSL does **not** use this agent. It runs its own `rbw-agent` (see above), so no npiperelay/socat bridge is needed.
 
+The terminal is Windows Terminal. [`windows/terminal.md`](windows/terminal.md) lists the settings to add (Shift+Enter inside tmux, the bell), how to look at files from Explorer (PowerToys Peek, VS Code), and why WezTerm was dropped. `windows/explorer-menu.ps1` adds "Edit in Neovim (WSL)" to Explorer's right-click menu; run it with `-WhatIf` first, and `-Remove` takes it away.
+
 ---
 
 ## Post-Install Verification
@@ -296,4 +321,5 @@ chezmoi doctor             # chezmoi's own health check
 rbw unlocked && ssh-add -l # vault unlocked, keys visible
 ssh -T git@github.com      # "Hi BobDaGecko! ..."
 mise ls --missing          # should print nothing
+dots doctor                # this machine's checks, each with a fix
 ```
