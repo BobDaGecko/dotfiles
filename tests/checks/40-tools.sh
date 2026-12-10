@@ -18,7 +18,8 @@ done
 # change. git only pages on a terminal, so `tty CMD` runs CMD under `script`.
 # LESS=FRX makes less exit on short output instead of waiting for q.
 # `wrap DIR CMD...` puts a CMD in DIR that logs its name and arguments to
-# $d/ran and runs the real one, so a check can see what git ran.
+# $d/ran and runs the real one, so a check can see what git ran. A CMD that
+# isn't installed gets no wrapper (CI's Debian image has no less).
 # `nodelta` drops every PATH folder with a delta in it (the shims too), like a
 # machine that hasn't run `mise install` yet. It's expanded inside `tty`, as
 # WSL's PATH has spaces. `ran` prints the first program logged.
@@ -31,7 +32,8 @@ tty() { SHELL=/bin/sh timeout -k 2 20 script -qec "stty rows 40 cols 120; $1" /d
 wrap() {
   w=$1; shift; mkdir -p "$w"
   for c; do
-    printf "#!/bin/sh\necho \"\${0##*/} \$*\" >> \"%s\"\nexec \"%s\" \"\$@\"\n" "$d/ran" "$(command -v "$c")" > "$w/$c"
+    real=$(command -v "$c") || continue
+    printf "#!/bin/sh\necho \"\${0##*/} \$*\" >> \"%s\"\nexec \"%s\" \"\$@\"\n" "$d/ran" "$real" > "$w/$c"
     chmod +x "$w/$c"
   done
 }
@@ -56,7 +58,9 @@ if [ "$(as_user "$shims; command -v delta >/dev/null && echo yes")" = yes ]; the
 else
   check "git through delta not checked, delta isn't installed" "" ""
 fi
-check "git pages through less without delta" "less shown" \
+# Without less (CI's image) the same command must fall back to cat.
+if [ "$(as_user "command -v less >/dev/null && echo yes")" = yes ]; then pager="less"; else pager="cat"; fi
+check "git pages through $pager without delta" "$pager shown" \
   "$(as_user "$git_setup"'wrap "$d/w" less cat
     tty "PATH=$d/w:\$nodelta git log -1" < /dev/null | grep -q probe-commit && s=shown || s=lost; echo "$(ran) $s"')"
 # Only git and cat on the PATH: no delta and no less (the Debian image has none)
