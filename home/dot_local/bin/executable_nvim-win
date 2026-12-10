@@ -1,0 +1,46 @@
+#!/bin/sh
+# Opens a Windows path, a file or a folder, in Neovim:
+#   nvim-win 'C:\Users\me\notes.txt'
+#   nvim-win '\\wsl.localhost\Debian\home\me\project'
+# With no path it opens Neovim in ~.
+#
+# The "Edit in Neovim (WSL)" Explorer entry (windows/explorer-menu.ps1) starts
+# this through `wsl.exe -e`, which runs no shell init, so it sets PATH itself:
+# mise's shims for nvim and its tools, then ~/.local/bin, then the system, then
+# whatever WSL passed in (Windows' PATH, which has explorer.exe for `gx`).
+set -eu
+
+[ -n "${HOME:-}" ] || HOME=$(getent passwd "$(id -u)" | cut -d: -f6)
+export HOME
+PATH="${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin${PATH:+:$PATH}"
+export PATH
+
+if ! command -v nvim > /dev/null 2>&1; then
+  echo "nvim-win: nvim isn't on $PATH" >&2
+  exit 127
+fi
+
+if [ $# -eq 0 ]; then
+  cd "$HOME"
+  exec nvim
+fi
+
+win=$1
+# A path ending in \ (a drive root, "C:\") arrives ending in a quote instead:
+# Windows' argument rules read the \" before the closing quote as a quote
+case $win in
+  *\") win="${win%\"}\\" ;;
+esac
+
+if ! path=$(wslpath -u "$win"); then
+  echo "nvim-win: can't convert $win" >&2
+  exit 1
+fi
+
+if [ -d "$path" ]; then
+  cd "$path"
+  exec nvim .
+fi
+# Start in the file's folder, so pickers and :pwd begin where the file is
+cd "$(dirname "$path")" 2> /dev/null || cd "$HOME"
+exec nvim -- "$path"

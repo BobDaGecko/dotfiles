@@ -10,12 +10,15 @@
 .config/zsh
 .config/rbw
 .local/bin/with-secrets
+.local/bin/nvim-win
 {{ end }}
 
 {{ if .is_server }}
-# No vault, no language tooling, and nothing that needs a compiler
+# No vault, no language tooling, nothing that needs a compiler, and no
+# Windows helpers
 .config/rbw
 .local/bin/with-secrets
+.local/bin/nvim-win
 .config/mise/config.toml
 .config/mise/locks
 .config/nvim/lazyvim.json
