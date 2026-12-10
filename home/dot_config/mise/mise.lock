@@ -30,6 +30,17 @@ checksum = "sha256:5d46557214ed184381dafe835b7c94a474a1c3b307a08a250b1ea4779b44f
 url = "https://conda.anaconda.org/conda-forge/linux-64/readline-8.3-hd6e31c0_1.conda"
 checksum = "sha256:01b3fe073a66e321970d09e04b388708f8cbdca5cdfbfcb7c9eeb470ad10383d"
 
+[[tools."aqua:joshmedeski/sesh"]]
+version = "2.36.0"
+backend = "aqua:joshmedeski/sesh"
+specifiers = ["2.36.0"]
+
+[tools."aqua:joshmedeski/sesh"."platforms.linux-x64"]
+checksum = "sha256:35d04bdbf85a0460b74ecda593b68d8eb1c52657e2cc4b8d3e52a94d82335ce7"
+checksum_source = "mise-versions"
+url = "https://github.com/joshmedeski/sesh/releases/download/v2.36.0/sesh_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/joshmedeski/sesh/releases/assets/851177591"
+
 [[tools.bat]]
 version = "0.27.0"
 backend = "aqua:sharkdp/bat"
@@ -52,6 +63,17 @@ checksum_source = "mise-versions"
 url = "https://github.com/bitwarden/sdk-sm/releases/download/bws-v2.1.0/bws-x86_64-unknown-linux-gnu-2.1.0.zip"
 url_api = "https://api.github.com/repos/bitwarden/sdk-sm/releases/assets/426507282"
 
+[[tools.btop]]
+version = "1.4.8"
+backend = "aqua:aristocratos/btop"
+specifiers = ["1.4.8"]
+
+[tools.btop."platforms.linux-x64"]
+checksum = "sha256:af589cf82cc9ea9c29ce050b9239a13bef2d1492256d476156e1054a42ce89ad"
+checksum_source = "mise-versions"
+url = "https://github.com/aristocratos/btop/releases/download/v1.4.8/btop-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/aristocratos/btop/releases/assets/674452462"
+
 [[tools.claude]]
 version = "2.1.337"
 backend = "aqua:anthropics/claude-code"
@@ -63,6 +85,17 @@ checksum_source = "mise-versions"
 url = "https://github.com/anthropics/claude-code/releases/download/v2.1.337/claude-linux-x64.tar.gz"
 url_api = "https://api.github.com/repos/anthropics/claude-code/releases/assets/833128892"
 
+[[tools.delta]]
+version = "0.23.0"
+backend = "aqua:dandavison/delta"
+specifiers = ["0.23.0"]
+
+[tools.delta."platforms.linux-x64"]
+checksum = "sha256:eca9c305f0164bc51413f68aa0722c5bf9d879881fe006a65464ff4325519f26"
+checksum_source = "mise-versions"
+url = "https://github.com/dandavison/delta/releases/download/0.23.0/delta-0.23.0-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/dandavison/delta/releases/assets/805654304"
+
 [[tools.direnv]]
 version = "2.38.2"
 backend = "aqua:direnv/direnv"
@@ -73,6 +106,28 @@ checksum = "sha256:148820a187930d36ca6a204504e5cdb30d8396cd1a97e64c3b3f10d793c11
 checksum_source = "mise-versions"
 url = "https://github.com/direnv/direnv/releases/download/v2.38.2/direnv.linux-amd64"
 url_api = "https://api.github.com/repos/direnv/direnv/releases/assets/627455476"
+
+[[tools.duf]]
+version = "0.9.1"
+backend = "aqua:muesli/duf"
+specifiers = ["0.9.1"]
+
+[tools.duf."platforms.linux-x64"]
+checksum = "sha256:5add851e7062c5e56939abb664705e4d14fa2d06289490aff31d51f153832de7"
+checksum_source = "mise-versions"
+url = "https://github.com/muesli/duf/releases/download/v0.9.1/duf_0.9.1_linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/muesli/duf/releases/assets/291083805"
+
+[[tools.dust]]
+version = "1.2.8"
+backend = "aqua:bootandy/dust"
+specifiers = ["1.2.8"]
+
+[tools.dust."platforms.linux-x64"]
+checksum = "sha256:e727d3c1d7891038a14443657c09586fa33ad77757816709129b0b06cd165c02"
+checksum_source = "mise-versions"
+url = "https://github.com/bootandy/dust/releases/download/v1.2.8/dust-v1.2.8-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/bootandy/dust/releases/assets/791129082"
 
 [[tools.eza]]
 version = "0.23.5"
@@ -118,6 +173,17 @@ url = "https://github.com/cli/cli/releases/download/v2.106.1/gh_2.106.1_linux_am
 url_api = "https://api.github.com/repos/cli/cli/releases/assets/829690864"
 provenance = "github-attestations"
 
+[[tools.glow]]
+version = "3.1.0"
+backend = "aqua:charmbracelet/glow"
+specifiers = ["3.1.0"]
+
+[tools.glow."platforms.linux-x64"]
+checksum = "sha256:cd7d25a9dda31e658b543b22628838f84fb4752d531ddbef882c3ef8133096d7"
+url = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/816452206"
+provenance = "cosign"
+
 [[tools.go]]
 version = "1.27.4"
 backend = "core:go"
@@ -131,6 +197,17 @@ url = "https://dl.google.com/go/go1.27.4.linux-amd64.tar.gz"
 version = "0.3.1118"
 backend = "go:github.com/a-h/templ/cmd/templ"
 specifiers = ["latest"]
+
+[[tools.hyperfine]]
+version = "2.0.0"
+backend = "aqua:sharkdp/hyperfine"
+specifiers = ["2.0.0"]
+
+[tools.hyperfine."platforms.linux-x64"]
+checksum = "sha256:ae2beda2ac99c098427e4f755244552daf20e514422889cca6d44421e2d93c87"
+checksum_source = "mise-versions"
+url = "https://github.com/sharkdp/hyperfine/releases/download/v2.0.0/hyperfine-v2.0.0-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/sharkdp/hyperfine/releases/assets/619831673"
 
 [[tools.java]]
 version = "temurin-25.0.5.1+2.0.LTS"
@@ -180,12 +257,6 @@ specifiers = ["latest"]
 [tools.node."platforms.linux-x64"]
 checksum = "sha256:a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c"
 url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-x64.tar.gz"
-
-[[tools."npm:wsl-open"]]
-version = "2.2.1"
-aube = { path = "locks/npm-wsl-open/2.2.1", digest = "sha256:ca83845e3c878e5cc1eb25ad28cbaffe21878bd0ee589bca58e278f22be9f9a4" }
-backend = "npm:wsl-open"
-specifiers = ["latest"]
 
 [[tools.python]]
 version = "3.15.2"
@@ -255,6 +326,28 @@ checksum = "sha256:7ed56d152c52437397b9fcaa43cf341f49933cecc1ca291843f0d347c6e2c
 url = "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.2/tree-sitter-linux-x64.gz"
 url_api = "https://api.github.com/repos/tree-sitter/tree-sitter/releases/assets/720450853"
 provenance = "github-attestations"
+
+[[tools.xh]]
+version = "0.26.3"
+backend = "aqua:ducaale/xh"
+specifiers = ["0.26.3"]
+
+[tools.xh."platforms.linux-x64"]
+checksum = "sha256:cbbf53bd76007d57d95e4bed8ba7fb3b7fcec22af4bdfc1ff119cd5de351e74f"
+checksum_source = "mise-versions"
+url = "https://github.com/ducaale/xh/releases/download/v0.26.3/xh-v0.26.3-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/ducaale/xh/releases/assets/661697813"
+
+[[tools.yazi]]
+version = "26.9.1"
+backend = "aqua:sxyazi/yazi"
+specifiers = ["26.9.1"]
+
+[tools.yazi."platforms.linux-x64"]
+checksum = "sha256:a02fe91d3304294048c681f010f1100856872a4e98ecf6927328e888d40a6ad2"
+checksum_source = "mise-versions"
+url = "https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/sxyazi/yazi/releases/assets/539261400"
 
 [[tools.zoxide]]
 version = "0.11.0"

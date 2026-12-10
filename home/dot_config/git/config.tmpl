@@ -6,6 +6,20 @@
 	email = {{ .email }}
 [init]
 	defaultBranch = main
+[core]
+	# delta (from mise) when it's installed, else less, else cat, so a machine
+	# that hasn't run `mise install` yet, or has no less, still shows output.
+	# git runs this through sh.
+	pager = "if command -v delta >/dev/null; then exec delta; elif command -v less >/dev/null; then exec less; else exec cat; fi"
+[interactive]
+	# Colours the hunks in `git add -p`. The filter must keep one line out per
+	# line in, hence --color-only, and cat without delta.
+	diffFilter = "if command -v delta >/dev/null; then exec delta --color-only; else exec cat; fi"
+[delta]
+	# n and N jump between files in a long diff
+	navigate = true
+	# Side-by-side and line numbers stay off: they wrap in narrow tmux panes.
+	# For one diff: git -c delta.side-by-side=true diff
 [push]
 	# --force-with-lease alone passes after any background fetch
 	useForceIfIncludes = true

@@ -71,7 +71,7 @@ scripts=$(as_user 'for f in ~/.local/share/chezmoi/home/run_*.tmpl; do chezmoi e
 check "the rendered scripts pass shellcheck" "" "$scripts"
 
 if [ "$MACHINE" = server ]; then
-  check "the tools are the server's" "bat claude eza fd fzf jq lazygit neovim ripgrep zoxide" \
+  check "the tools are the server's" "aqua:joshmedeski/sesh bat btop claude delta duf dust eza fd fzf jq lazygit neovim ripgrep zoxide" \
     "$(as_user 'mise ls 2>/dev/null' | awk '{print $1}' | xargs)"
   check "no vault, compiler or language tools" "" \
     "$(as_user 'for c in rbw cargo go node java gcc make gh direnv; do command -v $c; done; ls -d ~/.config/rbw ~/.local/bin/with-secrets ~/.config/mise/config.toml ~/.local/share/nvim/mason 2>/dev/null' || true)"

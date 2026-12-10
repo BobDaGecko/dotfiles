@@ -2,6 +2,7 @@
 # instead, which servers don't get, so move a tool here to have it everywhere.
 #
 # "latest" means the version in mise.lock. `mise upgrade` moves it there.
+# An exact version stays until you change it here and run `mise lock -g TOOL`.
 min_version = "2026.10.19" # older versions write a different lock format
 
 [settings]
@@ -9,13 +10,18 @@ lockfile = true
 lockfile_platforms = ["linux-x64"]
 
 [tools]
-bat = "latest"
-claude = "latest"
-eza = "latest"
-fd = "latest"
-fzf = "latest"
-jq = "latest"
-lazygit = "latest"
-neovim = "latest"
-ripgrep = "latest"
-zoxide = "latest"
+"aqua:joshmedeski/sesh" = "2.36.0" # pick a tmux session or a zoxide folder
+bat = "latest" # replaces cat: highlighted file viewer
+btop = "1.4.8" # replaces top/htop: system monitor
+claude = "latest" # Claude Code, the coding agent
+delta = "0.23.0" # replaces git's pager: highlighted diffs
+dust = "1.2.8" # replaces du: disk usage as a tree
+duf = "0.9.1" # replaces df: free space per disk
+eza = "latest" # replaces ls: file lists with git status
+fd = "latest" # replaces find: fast file search
+fzf = "latest" # fuzzy picker for files, history and more
+jq = "latest" # query and reshape JSON
+lazygit = "latest" # git in a terminal UI
+neovim = "latest" # replaces vim: the editor
+ripgrep = "latest" # replaces grep: fast recursive search
+zoxide = "latest" # replaces cd: jump to folders you use often
