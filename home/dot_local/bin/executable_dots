@@ -1,0 +1,757 @@
+#!/usr/bin/env bash
+# What these dotfiles give you on this machine: aliases, functions, keys and
+# tools, each with the note written beside it where it's defined. It reads the
+# applied files under ~ every time it runs, so it can't drift from them.
+# A script, not an alias, so agents and tmux (prefix /) can run it too.
+# Run `dots --help` for the details.
+#
+# Read-only: it changes nothing, makes no network calls, never waits for
+# input (fzf only with a terminal), and gives every outside command a timeout.
+#
+# SC2094: add() only stores the file name it's given; nothing here writes files
+# shellcheck disable=SC2094
+set -uo pipefail
+
+usage() {
+  cat <<'EOF'
+usage: dots [--plain] [--popup] [SEARCH...]
+       dots tools [SEARCH...]
+       dots doctor
+
+  dots            every alias, function, key binding and tool, with its note
+                  and where it's defined (file:line). With a terminal and fzf:
+                  a searchable list with a preview; otherwise plain text.
+  dots SEARCH     only entries that contain every word of SEARCH
+  --plain         plain text even with a terminal (for scripts and agents)
+  --popup         for tmux's prefix /: Enter copies the entry's keys or name
+                  into tmux's buffer and the clipboard, as the popup closes
+  dots tools      each mise tool: locked version, what it replaces, and
+                  whether it's installed here
+  dots doctor     checks this machine; prints ok or warn, with a fix for
+                  each warn. Exits 1 if anything warns.
+
+Sources: ~/.config/zsh/custom/*.zsh, ~/.config/tmux/tmux.conf,
+~/.config/nvim/lua/{config/keymaps.lua,plugins/*.lua},
+~/.config/mise/{conf.d/*.toml,config.toml,mise.lock}.
+More keys: prefix ? in tmux, <leader>sk in Neovim, Alt+A for aliases in zsh.
+EOF
+}
+
+ZSH_DIR=$HOME/.config/zsh/custom
+TMUX_CONF=$HOME/.config/tmux/tmux.conf
+NVIM_DIR=$HOME/.config/nvim/lua
+MISE_DIR=$HOME/.config/mise
+MISE_SHIMS=${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims
+
+have() { command -v "$1" > /dev/null 2>&1; }
+
+# quiet SECONDS CMD...: runs CMD with stdin closed and a time limit
+quiet() {
+  local secs=$1
+  shift
+  if have timeout; then
+    timeout -k 1 "$secs" "$@" < /dev/null
+  else
+    "$@" < /dev/null
+  fi
+}
+
+# trim STRING: sets REPLY to STRING without surrounding blanks
+trim() {
+  REPLY=${1#"${1%%[![:space:]]*}"}
+  REPLY=${REPLY%"${REPLY##*[![:space:]]}"}
+}
+
+# join WORD...: sets REPLY to the WORDs separated by ", "
+join() {
+  local w
+  REPLY=""
+  for w in "$@"; do REPLY+=${REPLY:+, }$w; done
+}
+
+# tilde PATH: sets REPLY to PATH with $HOME shown as ~
+tilde() {
+  case $1 in
+    "$HOME"/*) REPLY="~${1#"$HOME"}" ;;
+    *) REPLY=$1 ;;
+  esac
+}
+
+# split_note LINE: CODE is LINE before its trailing " # note", NOTE the note
+split_note() {
+  if [[ $1 == *' # '* ]]; then
+    CODE=${1% # *}
+    trim "${1##* # }"
+    NOTE=$REPLY
+  else
+    CODE=$1
+    NOTE=""
+  fi
+}
+
+# header LINE: sets GROUP if LINE is a "# ── Section ──" header
+header() {
+  local g
+  [[ $1 == '# ──'* ]] || return 1
+  g=${1#'# ──'}
+  g=${g%%──*}
+  trim "$g"
+  GROUP=$REPLY
+}
+
+# Entries: category, group, name, note, file, line, joined by $US (not tabs:
+# read would merge the empty field between two)
+US=$'\x1f'
+ENTRIES=()
+add() {
+  local IFS=$US
+  ENTRIES+=("$*")
+}
+
+# ── zsh ──
+# The key as bindkey sees it, so '\e\e' and '^[^[' count as the same key
+norm_key() {
+  local k=${1//\\e/^[}
+  REPLY=${k//\\E/^[}
+}
+
+ZKEYS=() # keymap+key TAB file:line, for doctor's "bound twice" check
+read_zsh() {
+  local f n line name key re_alias re_func re_func2 re_bind
+  re_alias='^[[:space:]]*alias[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*([^=[:space:]]+)='
+  re_func='^[[:space:]]*(function[[:space:]]+)?([A-Za-z_][A-Za-z0-9_.:-]*)[[:space:]]*\(\)[[:space:]]*\{'
+  re_func2='^[[:space:]]*function[[:space:]]+([A-Za-z_][A-Za-z0-9_.:-]*)[[:space:]]*\{'
+  re_bind="^[[:space:]]*bindkey([[:space:]]+-M[[:space:]]+([^[:space:]]+))?([[:space:]]+-[a-zA-Z]+)*[[:space:]]+('([^']*)'|\"([^\"]*)\"|([^[:space:]]+))[[:space:]]+[^[:space:]#]"
+  for f in "$ZSH_DIR"/*.zsh; do
+    [ -f "$f" ] || continue
+    n=0
+    GROUP=${f##*/}
+    GROUP=${GROUP%.zsh}
+    while IFS= read -r line || [ -n "$line" ]; do
+      n=$((n + 1))
+      header "$line" && continue
+      split_note "$line"
+      if [[ $CODE =~ $re_alias ]]; then
+        add zsh "zsh: $GROUP" "${BASH_REMATCH[2]}" "$NOTE" "$f" "$n"
+      elif [[ $CODE =~ $re_func ]]; then
+        add zsh "zsh: $GROUP" "${BASH_REMATCH[2]}" "$NOTE" "$f" "$n"
+      elif [[ $CODE =~ $re_func2 ]]; then
+        add zsh "zsh: $GROUP" "${BASH_REMATCH[1]}" "$NOTE" "$f" "$n"
+      elif [[ $CODE =~ $re_bind ]]; then
+        key=${BASH_REMATCH[5]}${BASH_REMATCH[6]}${BASH_REMATCH[7]}
+        norm_key "$key"
+        local k="${BASH_REMATCH[2]:-main} $REPLY"
+        tilde "$f"
+        ZKEYS+=("$k"$'\t'"$REPLY:$n")
+        # Notes on keys start with the key's name: "Esc Esc: put sudo in front"
+        name=$key
+        if [[ $NOTE =~ ^([^:]{1,20}):[[:space:]]+(.+)$ ]]; then
+          name=${BASH_REMATCH[1]}
+          NOTE=${BASH_REMATCH[2]}
+        fi
+        add zsh "zsh: $GROUP" "$name" "$NOTE" "$f" "$n"
+      fi
+    done < "$f"
+  done
+}
+
+# ── tmux ──
+# tokenize LINE: TOK gets LINE's words, with tmux's quotes removed
+tokenize() {
+  TOK=()
+  local s=$1 cur="" q="" c i inword=0
+  for ((i = 0; i < ${#s}; i++)); do
+    c=${s:i:1}
+    if [ -n "$q" ]; then
+      if [ "$c" = "$q" ]; then
+        q=""
+      elif [ "$c" = "\\" ] && [ "$q" = '"' ]; then
+        i=$((i + 1))
+        cur+=${s:i:1}
+      else
+        cur+=$c
+      fi
+    elif [ "$c" = '"' ] || [ "$c" = "'" ]; then
+      q=$c
+      inword=1
+    elif [ "$c" = ' ' ] || [ "$c" = $'\t' ]; then
+      [ "$inword" = 0 ] || TOK+=("$cur")
+      cur=""
+      inword=0
+    elif [ "$c" = '#' ] && [ "$inword" = 0 ]; then
+      break
+    else
+      cur+=$c
+      inword=1
+    fi
+  done
+  [ "$inword" = 0 ] || TOK+=("$cur")
+}
+
+# spell_key KEY: sets REPLY to KEY written for people (C-Space: Ctrl+Space)
+spell_key() {
+  local k=$1 mods=""
+  while :; do
+    case $k in
+      C-?*) mods+="Ctrl+"; k=${k#C-} ;;
+      M-?*) mods+="Alt+"; k=${k#M-} ;;
+      S-?*) mods+="Shift+"; k=${k#S-} ;;
+      *) break ;;
+    esac
+  done
+  [ -z "$mods" ] || [ ${#k} != 1 ] || k=${k^^}
+  case $k in
+    MouseDragEnd1Pane) k="mouse drag" ;;
+  esac
+  REPLY=$mods$k
+}
+
+# The prefix as set in tmux.conf, else from a running tmux, else tmux's default
+tmux_prefix() {
+  local line p="" re='^set(-option)?[[:space:]]+-[a-zA-Z]*g[a-zA-Z]*[[:space:]]+prefix[[:space:]]+([^[:space:]]+)'
+  if [ -f "$TMUX_CONF" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+      [[ $line =~ $re ]] && p=${BASH_REMATCH[2]}
+    done < "$TMUX_CONF"
+  fi
+  if { [ -z "$p" ] || [ "$p" = None ]; } && have tmux; then
+    p=$(quiet 2 tmux show-options -gv prefix 2> /dev/null) || p=""
+  fi
+  [ -n "$p" ] && [ "$p" != None ] || p=C-b
+  spell_key "$p"
+  PREFIX=$REPLY
+}
+
+read_tmux() {
+  local n=0 line i table key note name
+  [ -f "$TMUX_CONF" ] || return 0
+  tmux_prefix
+  GROUP=tmux
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    header "$line" && continue
+    [[ $line =~ ^[[:space:]]*bind(-key)?[[:space:]] ]] || continue
+    tokenize "$line"
+    table=prefix note="" key=""
+    for ((i = 1; i < ${#TOK[@]}; i++)); do
+      case ${TOK[i]} in
+        -N) i=$((i + 1)); note=${TOK[i]:-} ;;
+        -T) i=$((i + 1)); table=${TOK[i]:-} ;;
+        -?*) [[ ${TOK[i]} == *n* ]] && table=root ;;
+        *) key=${TOK[i]}; break ;;
+      esac
+    done
+    [ -n "$key" ] || continue
+    spell_key "$key"
+    case $table in
+      prefix) name="$PREFIX $REPLY" ;;
+      root) name=$REPLY ;;
+      copy-mode-vi) name="copy mode: $REPLY" ;;
+      off) name="$REPLY (keys off)" ;;
+      *) name="$REPLY ($table)" ;;
+    esac
+    add tmux "tmux: $GROUP" "$name" "$note" "$TMUX_CONF" "$n"
+  done < "$TMUX_CONF"
+  # tmux's own keys that the cheatsheet should still point to
+  add tmux "tmux: built in" "$PREFIX ?" "list every tmux key with its note" "" ""
+  add tmux "tmux: built in" "$PREFIX s" "pick a session (tree)" "" ""
+  add tmux "tmux: built in" "$PREFIX w" "pick a window (tree)" "" ""
+  add tmux "tmux: built in" "$PREFIX [" "copy mode: scroll back, select, copy" "" ""
+  add tmux "tmux: built in" "$PREFIX d" "detach; everything keeps running" "" ""
+}
+
+# ── Neovim ──
+# lua_str TEXT: if TEXT starts with a Lua string, REPLY is the string and
+# REST what follows it
+lua_str() {
+  local re_d='^[[:space:]]*"(([^"\\]|\\.)*)"(.*)$' re_s="^[[:space:]]*'([^']*)'(.*)$"
+  if [[ $1 =~ $re_d ]]; then
+    REPLY=${BASH_REMATCH[1]//\\\\/\\}
+    REST=${BASH_REMATCH[3]}
+  elif [[ $1 =~ $re_s ]]; then
+    REPLY=${BASH_REMATCH[1]}
+    REST=${BASH_REMATCH[2]}
+  else
+    return 1
+  fi
+}
+
+# modes TEXT: MODES gets the modes in TEXT ('"x"' or '{ "n", "v" }') as n,v
+modes() {
+  local m=${1//[[:space:]]/}
+  m=${m//\"/} m=${m//\'/} m=${m//\{/} m=${m//\}/}
+  MODES=${m:-n}
+}
+
+nvim_add() { # group lhs modes desc file line
+  local name=$2
+  [ "$3" = n ] || name="$2 ($3)"
+  add nvim "Neovim: $1" "$name" "$4" "$5" "$6"
+}
+
+read_nvim() {
+  local f n line rest lhs desc group re_desc re_mode re_set
+  re_desc="desc[[:space:]]*=[[:space:]]*(\"([^\"]*)\"|'([^']*)')"
+  re_mode="mode[[:space:]]*=[[:space:]]*(\\{[^}]*\\}|\"[^\"]*\"|'[^']*')"
+  re_set='vim\.keymap\.set\((.*)$'
+  for f in "$NVIM_DIR/config/keymaps.lua" "$NVIM_DIR"/plugins/*.lua; do
+    [ -f "$f" ] || continue
+    group=${f##*/}
+    group=${group%.lua}
+    n=0
+    while IFS= read -r line || [ -n "$line" ]; do
+      n=$((n + 1))
+      [[ $line =~ ^[[:space:]]*-- ]] && continue
+      desc=""
+      [[ $line =~ $re_desc ]] && desc=${BASH_REMATCH[2]}${BASH_REMATCH[3]}
+      if [[ $line =~ $re_set ]]; then
+        # vim.keymap.set(mode, lhs, rhs, { desc = ... })
+        rest=${BASH_REMATCH[1]}
+        if [[ $rest =~ ^[[:space:]]*(\{[^}]*\})[[:space:]]*,(.*)$ ]]; then
+          modes "${BASH_REMATCH[1]}"
+          rest=${BASH_REMATCH[2]}
+        elif lua_str "$rest"; then
+          MODES=$REPLY
+          rest=${REST#*,}
+        else
+          continue
+        fi
+        lua_str "$rest" || continue
+        nvim_add "$group" "$REPLY" "$MODES" "$desc" "$f" "$n"
+      elif [[ $line =~ ^[[:space:]]*\{ ]] && [ -n "$desc" ]; then
+        # lazy.nvim keys spec: { lhs, rhs, mode = ..., desc = ... }
+        lua_str "${line#*\{}" || continue
+        lhs=$REPLY
+        MODES=n
+        [[ $line =~ $re_mode ]] && modes "${BASH_REMATCH[1]}"
+        nvim_add "$group" "$lhs" "$MODES" "$desc" "$f" "$n"
+      fi
+    done < "$f"
+  done
+  [ -d "$NVIM_DIR" ] || return 0
+  add nvim "Neovim: LazyVim" "<leader>sk" "search every key, LazyVim's own too (leader: Space)" "" ""
+}
+
+# ── mise tools ──
+# TOOLS: key, short name, where (all or PC), note, file, line; joined by $US
+TOOLS=()
+read_mise() {
+  local f n line on where key short
+  local re='^[[:space:]]*("([^"]+)"|([A-Za-z0-9_.:/@+-]+))[[:space:]]*='
+  for f in "$MISE_DIR"/conf.d/*.toml "$MISE_DIR/config.toml"; do
+    [ -f "$f" ] || continue
+    case $f in */conf.d/*) where=all ;; *) where=PC ;; esac
+    n=0 on=0
+    while IFS= read -r line || [ -n "$line" ]; do
+      n=$((n + 1))
+      if [[ $line =~ ^[[:space:]]*\[ ]]; then
+        [[ $line =~ ^[[:space:]]*\[tools\][[:space:]]*(#.*)?$ ]] && on=1 || on=0
+        continue
+      fi
+      if [ "$on" = 0 ] || ! [[ $line =~ $re ]]; then continue; fi
+      key=${BASH_REMATCH[2]}${BASH_REMATCH[3]}
+      # aqua:joshmedeski/sesh is sesh, go:github.com/a-h/templ/cmd/templ is templ
+      short=${key##*[:/]}
+      split_note "$line"
+      TOOLS+=("$key$US$short$US$where$US$NOTE$US$f$US$n")
+      if [ "$where" = all ]; then
+        add tools "tools: every machine" "$short" "$NOTE" "$f" "$n"
+      else
+        add tools "tools: PC" "$short" "$NOTE" "$f" "$n"
+      fi
+    done < "$f"
+  done
+}
+
+read_all() {
+  read_zsh
+  read_tmux
+  read_nvim
+  read_mise
+}
+
+# matches NAME TEXT WORD...: true if each WORD is part of NAME or starts a
+# word in TEXT, ignoring case. So "cs" finds cs but not "Diagnostics".
+matches() {
+  local name=${1,,} text w words
+  text=" ${2,,} "
+  text=${text//[^[:alnum:]]/ }
+  shift 2
+  read -ra words <<< "$*"
+  for w in "${words[@]}"; do
+    w=${w,,}
+    [[ $name == *"$w"* || $text == *" $w"* ]] || return 1
+  done
+}
+
+# ── dots [SEARCH] ──
+list_plain() {
+  local e group name note file line last=""
+  for e in "${ENTRIES[@]}"; do
+    IFS=$US read -r _ group name note file line <<< "$e"
+    matches "$name" "$group $note ${file##*/}" "$@" || continue
+    if [ "$group" != "$last" ]; then
+      [ -z "$last" ] || echo
+      echo "$group"
+      last=$group
+    fi
+    if [ -n "$file" ]; then
+      tilde "$file"
+      printf '  %-22s %-52s %s:%s\n' "$name" "$note" "$REPLY" "$line"
+    else
+      printf '  %-22s %s\n' "$name" "$note"
+    fi
+  done
+  if [ -z "$last" ]; then
+    if [ $# -gt 0 ]; then echo "dots: nothing matches: $*" >&2; else echo "dots: found no notes under ~/.config" >&2; fi
+  fi
+  return 0
+}
+
+list_fzf() {
+  local e group name note file line where bat preview pick header
+  bat=""
+  if have bat; then bat=bat; elif have batcat; then bat=batcat; fi
+  if [ -n "$bat" ]; then
+    preview="$bat --color=always --style=numbers --highlight-line {3} -- {2}"
+  else
+    preview="cat -n -- {2}"
+  fi
+  if [ "$popup" = 1 ]; then
+    header='Enter: copy the keys or name · Esc: close · Shift+↑/↓: scroll preview · more: prefix ?'
+  else
+    header='Enter: print and quit · Esc: quit · Shift+↑/↓: scroll preview · more: prefix ?, <leader>sk'
+  fi
+  # shellcheck disable=SC2016 # fzf's shell expands it
+  preview='[ -f {2} ] || { echo "Built into the program: no file."; exit 0; }; '$preview
+  pick=$(
+    for e in "${ENTRIES[@]}"; do
+      IFS=$US read -r _ group name note file line <<< "$e"
+      where=""
+      if [ -n "$file" ]; then
+        tilde "$file"
+        where="$REPLY:$line"
+      fi
+      printf '\e[34m%-24.24s\e[0m %-22s %-52s \e[2m%s\e[0m\t%s\t%s\t%s\n' "$group" "$name" "$note" "$where" "$file" "$line" "$name"
+    done | fzf --ansi --delimiter=$'\t' --with-nth=1 --nth=1 --reverse \
+      --prompt='dots > ' --query="$*" --header="$header" \
+      --preview="$preview" --preview-window='down,45%,+{3}-/2'
+  ) || return 0
+  if [ "$popup" = 1 ]; then
+    # A popup closes as soon as dots exits, so printing would show nothing.
+    # -w also sends it to the terminal's clipboard (OSC 52).
+    name=${pick##*$'\t'}
+    if quiet 2 tmux set-buffer -w -- "$name" 2> /dev/null; then
+      quiet 2 tmux display-message "Copied: $name (paste with prefix ])" 2> /dev/null
+    fi
+  else
+    printf '%s\n' "$pick" | cut -f1 | sed $'s/\e\\[[0-9;]*m//g'
+  fi
+}
+
+# ── dots tools ──
+cmd_tools() {
+  local f line key cur="" t short where note file n locked here
+  local -A LOCK=() INSTALLED=()
+  local re_tool='^\[\[tools\.("([^"]+)"|([^]]+))\]\]$'
+  read_mise
+  if [ -f "$MISE_DIR/mise.lock" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+      if [[ $line =~ $re_tool ]]; then
+        cur=${BASH_REMATCH[2]}${BASH_REMATCH[3]}
+      elif [ -n "$cur" ] && [[ $line =~ ^version[[:space:]]*=[[:space:]]*\"([^\"]*)\" ]]; then
+        [ -n "${LOCK[$cur]:-}" ] || LOCK[$cur]=${BASH_REMATCH[1]}
+        cur=""
+      fi
+    done < "$MISE_DIR/mise.lock"
+  fi
+  local mise_ok=0
+  if have mise; then
+    local out
+    if out=$(MISE_OFFLINE=1 quiet 10 mise ls --current --no-header 2> /dev/null); then
+      mise_ok=1
+      while read -r key line; do
+        [ -n "$key" ] || continue
+        if [[ $line == *'(missing)'* ]]; then INSTALLED[$key]=no; else INSTALLED[$key]=yes; fi
+      done <<< "$out"
+    fi
+  fi
+  printf '%-14s %-12s %-5s %-4s %s\n' TOOL LOCKED HERE FOR NOTE
+  for t in "${TOOLS[@]}"; do
+    IFS=$US read -r key short where note file n <<< "$t"
+    matches "$key" "$note" "$@" || continue
+    locked=${LOCK[$key]:--}
+    if [ "$mise_ok" = 1 ]; then here=${INSTALLED[$key]:-no}; else here="?"; fi
+    printf '%-14s %-12s %-5s %-4s %s\n' "$short" "$locked" "$here" "$where" "$note"
+  done
+  echo
+  echo "Versions: ~/.config/mise/mise.lock. Notes: ~/.config/mise/conf.d/*.toml and config.toml."
+  if ! have mise; then
+    echo "mise isn't installed here, so HERE is unknown."
+  elif [ "$mise_ok" = 0 ]; then
+    echo "mise ls failed, so HERE is unknown."
+  fi
+  return 0
+}
+
+# ── dots doctor ──
+WARNED=0
+ok() { printf 'ok   %s\n' "$1"; }
+warn() {
+  printf 'warn %s\n' "$1"
+  [ -z "${2:-}" ] || printf '     fix: %s\n' "$2"
+  WARNED=1
+}
+
+# json_key FILE KEY: REPLY gets a top-level number or string, or nothing
+json_key() {
+  REPLY=""
+  if have jq; then
+    # shellcheck disable=SC2016 # jq's variable
+    REPLY=$(quiet 3 jq -r --arg k "$2" '.[$k] // empty | tostring' "$1" 2> /dev/null) || REPLY=""
+  else
+    local line re="\"$2\"[[:space:]]*:[[:space:]]*(\"([^\"]*)\"|([0-9]+))"
+    while IFS= read -r line || [ -n "$line" ]; do
+      if [[ $line =~ $re ]]; then
+        REPLY=${BASH_REMATCH[2]}${BASH_REMATCH[3]}
+        break
+      fi
+    done < "$1"
+  fi
+}
+
+cmd_doctor() {
+  local server="" wsl="" data out rc v line
+
+  # Machine type, from chezmoi's answers (never printed: they hold more)
+  if have chezmoi && data=$(quiet 3 chezmoi data --format json 2> /dev/null); then
+    [[ $data =~ \"is_server\":[[:space:]]*(true|false) ]] && server=${BASH_REMATCH[1]}
+    [[ $data =~ \"is_wsl\":[[:space:]]*(true|false) ]] && wsl=${BASH_REMATCH[1]}
+  fi
+  if [ -n "$server" ]; then
+    if [ "$server" = true ]; then
+      ok "machine: server"
+    else
+      ok "machine: PC$([ "$wsl" = true ] && echo " (WSL)")"
+    fi
+  else
+    [ -f "$HOME/.config/zsh/server.zsh" ] && server=true || server=false
+    warn "machine: chezmoi can't tell; guessed $([ "$server" = true ] && echo server || echo PC) from the files" \
+      "set the machine up with bootstrap.sh from the dotfiles README"
+  fi
+
+  # Files that differ from the repo. Externals are left out: they could download.
+  if ! have chezmoi; then
+    warn "chezmoi: not installed, so the files can't be compared with the repo" \
+      "set the machine up with bootstrap.sh from the dotfiles README"
+  else
+    out=$(quiet 6 chezmoi status --exclude=externals 2>&1)
+    rc=$?
+    if [ "$rc" = 0 ] && [ -z "$out" ]; then
+      ok "chezmoi: every file matches the repo"
+    elif [ "$rc" = 0 ]; then
+      warn "chezmoi: $(wc -l <<< "$out" | tr -d ' ') entries differ from the repo (files, or scripts that would run)" \
+        "look with chezmoi status and chezmoi diff; apply what you agree with: chezmoi apply"
+    elif [ "$rc" = 124 ] || [ "$rc" = 137 ]; then
+      warn "chezmoi: status took over 6 s" "run chezmoi status yourself to see what it waits for"
+    else
+      warn "chezmoi: status failed: $(head -n 1 <<< "$out" | cut -c1-100)" "run chezmoi status to see the whole error"
+    fi
+  fi
+
+  # mise tools not installed
+  if ! have mise; then
+    warn "mise: not installed, so none of the tools are" "set the machine up with bootstrap.sh from the dotfiles README"
+  elif out=$(MISE_OFFLINE=1 quiet 5 mise ls --current --missing --no-header 2> /dev/null); then
+    if [ -z "$out" ]; then
+      ok "mise: every tool is installed"
+    else
+      warn "mise: not installed: $(awk '{ printf "%s%s", s, $1; s = ", " }' <<< "$out")" \
+        "mise install --locked (installs the versions in mise.lock)"
+    fi
+  else
+    warn "mise: ls failed" "run mise ls --current to see why"
+  fi
+
+  # zsh plugins ~/.zshrc leaves out because their command is missing. The
+  # lookup uses the PATH ~/.zshrc sets up.
+  if [ -f "$HOME/.zshrc" ]; then
+    local in=0 words=() expected missing_bad=() missing_ok=() i plugin tool oldpath=$PATH
+    while IFS= read -r line || [ -n "$line" ]; do
+      if [[ $line =~ ^for[[:space:]]+_plugin[[:space:]]+_tool[[:space:]]+in ]]; then
+        in=1
+        continue
+      fi
+      [ "$in" = 1 ] || continue
+      [[ $line =~ ^[[:space:]]*do[[:space:]]*$ ]] && break
+      # shellcheck disable=SC2206 # plain words, split on purpose
+      words+=(${line//\\/})
+    done < "$HOME/.zshrc"
+    expected=" eza mise zoxide chezmoi "
+    [ "$server" = true ] || expected+="direnv thefuck gh rclone go node npm python3 pip cargo "
+    PATH="$MISE_SHIMS:$HOME/.cargo/bin:$HOME/bin:$HOME/.local/bin:/usr/local/bin:$PATH"
+    hash -r
+    for ((i = 0; i + 1 < ${#words[@]}; i += 2)); do
+      plugin=${words[i]} tool=${words[i + 1]}
+      have "$tool" && continue
+      if [[ $expected == *" $tool "* ]]; then missing_bad+=("$plugin ($tool)"); else missing_ok+=("$plugin ($tool)"); fi
+    done
+    PATH=$oldpath
+    hash -r
+    if [ ${#words[@]} = 0 ]; then
+      warn "zsh: can't find the plugin list in ~/.zshrc" "chezmoi diff ~/.zshrc"
+    elif [ ${#missing_bad[@]} -gt 0 ]; then
+      join "${missing_bad[@]}"
+      warn "zsh: plugins left out, their command is missing: $REPLY" \
+        "install it (mise install --locked, or chezmoi apply for the packages); it loads in the next shell"
+    elif [ ${#missing_ok[@]} -gt 0 ]; then
+      join "${missing_ok[@]}"
+      ok "zsh: every plugin this machine needs loads; left out, nothing to run them: $REPLY"
+    else
+      ok "zsh: every plugin loads"
+    fi
+  fi
+
+  # tmux 3.5 or newer, and no ~/.tmux.conf loading first
+  if ! have tmux; then
+    warn "tmux: not installed" "if you can use sudo, chezmoi apply runs the package script that installs it; else ask an admin to install tmux (apt install tmux)"
+  else
+    v=$(quiet 3 tmux -V 2> /dev/null) || v=""
+    if [[ $v =~ ([0-9]+)\.([0-9]+) ]] && { [ "${BASH_REMATCH[1]}" -gt 3 ] || { [ "${BASH_REMATCH[1]}" = 3 ] && [ "${BASH_REMATCH[2]}" -ge 5 ]; }; }; then
+      ok "tmux: ${v:-version unknown}"
+    else
+      warn "tmux: ${v:-version unknown}; tmux.conf needs 3.5 or newer" "tmux 3.5 or newer is needed (Debian 13 has 3.5a); ask an admin if you can't use sudo"
+    fi
+  fi
+  if [ -e "$HOME/.tmux.conf" ] || [ -L "$HOME/.tmux.conf" ]; then
+    warn "tmux: ~/.tmux.conf exists and loads before ~/.config/tmux/tmux.conf" \
+      "keep what you need elsewhere, then move it aside: mv ~/.tmux.conf ~/.tmux.conf.old"
+  else
+    ok "tmux: no leftover ~/.tmux.conf"
+  fi
+
+  # Completion links that point nowhere: zsh complains about them at startup
+  local dirs=() d f broken=() docker=0
+  if have zsh; then
+    # shellcheck disable=SC2016 # zsh's variable
+    mapfile -t dirs < <(quiet 3 zsh -fc 'print -rl -- $fpath' 2> /dev/null)
+  fi
+  [ ${#dirs[@]} -gt 0 ] || dirs=(/usr/local/share/zsh/site-functions /usr/share/zsh/vendor-completions /usr/share/zsh/site-functions)
+  for d in "${dirs[@]}"; do
+    [ -d "$d" ] || continue
+    for f in "$d"/*; do
+      if [ -L "$f" ] && [ ! -e "$f" ]; then
+        broken+=("$f")
+        [[ $(readlink "$f") == *docker-desktop* ]] && docker=1
+      fi
+    done
+  done
+  if [ ${#broken[@]} -eq 0 ]; then
+    ok "zsh: no broken completion links"
+  elif [ "$docker" = 1 ]; then
+    warn "zsh: completion links that point nowhere: ${broken[*]}" \
+      "Docker Desktop makes these and they work while it runs; or remove them: sudo rm ${broken[*]}"
+  else
+    warn "zsh: completion links that point nowhere: ${broken[*]}" "remove them: sudo rm ${broken[*]}"
+  fi
+
+  # The same key bound twice in the custom files: the later one wins silently
+  local -A seen=()
+  local dup=() k where
+  for line in "${ZKEYS[@]}"; do
+    k=${line%%$'\t'*} where=${line#*$'\t'}
+    if [ -n "${seen[$k]:-}" ]; then
+      dup+=("${k#* } at ${seen[$k]} and $where")
+    else
+      seen[$k]=$where
+    fi
+  done
+  if [ ${#dup[@]} -eq 0 ]; then
+    ok "zsh: no key is bound twice in ~/.config/zsh/custom"
+  else
+    warn "zsh: bound twice: ${dup[*]}" "keep one of them"
+  fi
+
+  # Servers: Claude Code updates only through mise.lock
+  if [ "$server" = true ]; then
+    if [ "${DISABLE_UPDATES:-}" = 1 ] || grep -qs '^[[:space:]]*export[[:space:]]\+DISABLE_UPDATES=1' "$HOME/.config/zsh/server.zsh"; then
+      ok "server: DISABLE_UPDATES=1, so only mise.lock changes Claude Code's version"
+    else
+      warn "server: DISABLE_UPDATES isn't set, so Claude Code can update itself" "chezmoi apply (it's in ~/.config/zsh/server.zsh)"
+    fi
+  fi
+
+  # Claude Code settings. Only these two keys are read from settings.json.
+  local settings=$HOME/.claude/settings.json days notif
+  if [ ! -d "$HOME/.claude" ] && ! have claude; then
+    ok "claude: not used on this machine"
+  else
+    days="" notif=""
+    if [ -f "$settings" ]; then
+      json_key "$settings" cleanupPeriodDays
+      days=$REPLY
+      json_key "$settings" preferredNotifChannel
+      notif=$REPLY
+    fi
+    if [ "$server" = true ] && { [ -z "$days" ] || ! [[ $days =~ ^[0-9]+$ ]] || [ "$days" -lt 90 ]; }; then
+      warn "claude: transcripts are deleted after ${days:-30} days${days:+ (cleanupPeriodDays)}, and then cs and claude --continue can't resume them" \
+        'add "cleanupPeriodDays": 365 to ~/.claude/settings.json'
+    else
+      if [ -n "$days" ]; then ok "claude: transcripts kept $days days"; else ok "claude: transcripts kept 30 days (the default)"; fi
+    fi
+    if [ "$notif" = terminal_bell ]; then
+      ok "claude: notifications ring the terminal bell (tmux and Windows Terminal show it)"
+    else
+      warn "claude: preferredNotifChannel is ${notif:-not set}; the bell is what reaches tmux and Windows Terminal" \
+        'add "preferredNotifChannel": "terminal_bell" to ~/.claude/settings.json'
+    fi
+  fi
+
+  return "$WARNED"
+}
+
+# Whether fzf may run is decided now; after this no child command gets the
+# terminal's input (fzf reads keys from /dev/tty itself)
+interactive=0
+[ -t 0 ] && [ -t 1 ] && interactive=1
+exec < /dev/null
+
+plain=0 popup=0
+while :; do
+  case ${1:-} in
+    --plain) plain=1; shift ;;
+    --popup) popup=1; shift ;;
+    *) break ;;
+  esac
+done
+# --popup only makes sense inside tmux
+[ -n "${TMUX:-}" ] && have tmux || popup=0
+case ${1:-} in
+  -h | --help | help)
+    usage
+    exit 0
+    ;;
+  tools)
+    shift
+    cmd_tools "$@"
+    exit 0
+    ;;
+  doctor)
+    read_zsh
+    cmd_doctor
+    exit $?
+    ;;
+  -*)
+    echo "dots: unknown option: $1" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
+
+read_all
+if [ "$plain" = 0 ] && [ "$interactive" = 1 ] && have fzf; then
+  list_fzf "$@"
+else
+  list_plain "$@"
+fi
+exit 0
