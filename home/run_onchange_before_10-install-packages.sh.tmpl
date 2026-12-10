@@ -3,6 +3,7 @@
 # System packages the rest of the repo assumes exist. Re-runs whenever this
 # file changes, so adding a package here is all it takes to roll it out.
 # python3 is for ~/.local/bin/with-secrets, which uses /usr/bin/python3.
+# tmux comes from the distro, so it matches the servers (3.5a on Debian 13).
 set -eu
 
 {{ if or (eq .chezmoi.osRelease.id "debian") (eq .chezmoi.osRelease.id "ubuntu") -}}
@@ -11,21 +12,21 @@ sudo apt-get install -y \
   zsh git curl unzip python3 \
   build-essential pkg-config libssl-dev \
   pinentry-tty \
-  thefuck \
+  thefuck tmux \
   xclip
 {{ else if or (eq .chezmoi.osRelease.id "arch") (eq .chezmoi.osRelease.id "cachyos") -}}
 sudo pacman -S --needed --noconfirm \
   zsh git curl unzip python \
   base-devel pkgconf openssl \
   pinentry \
-  thefuck \
+  thefuck tmux \
   xclip
 {{ else if eq .chezmoi.osRelease.id "fedora" -}}
 sudo dnf install -y \
   zsh git curl unzip python3 \
   gcc make pkgconf-pkg-config openssl-devel \
   pinentry \
-  thefuck \
+  thefuck tmux \
   xclip
 {{ else -}}
 echo "install-packages: no package list for '{{ .chezmoi.osRelease.id }}', skipping" >&2

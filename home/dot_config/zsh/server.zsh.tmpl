@@ -5,6 +5,8 @@ unalias dprune 2>/dev/null
 
 # mise installs the version in mise.lock
 export DISABLE_AUTOUPDATER=1 # Claude Code
+# Also blocks a manual `claude update`, so only mise.lock decides the version
+export DISABLE_UPDATES=1 # Claude Code
 {{- if .server_name }}
 
 # The name to show instead of the hostname, in the prompt and the terminal title.

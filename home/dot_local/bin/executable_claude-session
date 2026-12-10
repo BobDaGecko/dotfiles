@@ -1,0 +1,178 @@
+#!/bin/sh
+# Claude Code in a tmux session that outlives the terminal, the SSH connection
+# and a sleeping laptop. A script rather than an alias, so agents and tmux key
+# bindings can call it too. Run with --help for the details.
+set -eu
+
+# Run by an agent (Claude Code), this would hand the agent's session, socket
+# and token to the new tmux server and to the Claude in it. Removed before any
+# tmux call. GIT_EDITOR=true comes from Claude Code too.
+agent=${CLAUDECODE:+1}
+remote_control=${CLAUDE_SESSION_RC:-1} # read before it goes with the rest
+for var in $(env | sed -n 's/^\(CLAUDE[A-Za-z0-9_]*\)=.*/\1/p'); do
+  unset "$var"
+done
+unset GIT_EDITOR
+# The agent's API endpoint may be a local proxy that ends with it
+if [ -n "$agent" ]; then unset ANTHROPIC_BASE_URL; fi
+
+usage() {
+  cat <<'EOF'
+usage: claude-session [--detach | --switch] [NAME] [DIR]
+
+Opens the tmux session cl-NAME, or creates it with Claude Code running in DIR.
+
+  NAME      defaults to DIR's name ('.' and ':' become '_')
+  DIR       defaults to the current folder
+  --detach  create the session if needed, but don't attach or switch to it
+  --switch  switch this tmux client to it even without a terminal (prefix C)
+
+Without a terminal, or when an agent runs it, it acts like --detach and says so.
+
+A new session runs `claude --continue --remote-control`, or
+`claude --remote-control` when the folder has no conversation to continue.
+When Claude exits, the pane stays open as a login shell.
+CLAUDE_SESSION_RC=0 leaves Remote Control off.
+
+Refuses to start Claude in a folder another cl-* session already has, because
+two processes continuing one conversation lose messages. Also refuses when
+cl-NAME exists for another folder and the folder was given or NAME wasn't.
+EOF
+}
+
+detach=0
+switch=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    -h | --help) usage; exit 0 ;;
+    -d | --detach) detach=1; shift ;;
+    --switch) switch=1; shift ;;
+    --) shift; break ;;
+    -*) echo "claude-session: unknown option: $1" >&2; usage >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+if [ $# -gt 2 ]; then
+  usage >&2
+  exit 2
+fi
+
+dir=${2:-$PWD}
+if ! dir=$(CDPATH='' cd -- "$dir" 2>/dev/null && pwd -P); then
+  echo "claude-session: no such folder: ${2:-$PWD}" >&2
+  exit 1
+fi
+name=${1:-}
+# Whether the folder was chosen: then an existing cl-NAME must be in it.
+# `claude-session NAME` alone, from anywhere, reattaches.
+dir_given=0
+if [ $# -ge 2 ] || [ -z "$name" ]; then dir_given=1; fi
+[ -n "$name" ] || name=$(basename -- "$dir")
+# tmux would make the same swap itself, and the lookups below must match it
+session=cl-$(printf '%s' "$name" | tr '.:' '__')
+
+# Debian 13 empties /tmp after 10 days, which can take a detached server's
+# socket with it. The server is still running, and SIGUSR1 makes it recreate
+# the socket. Only a tmux process of this user that is listening on exactly
+# this socket path gets the signal (Linux keeps the path in /proc/net/unix
+# after the file is gone).
+revive_server() {
+  if [ -n "${TMUX:-}" ]; then
+    socket=${TMUX%%,*}
+  else
+    socket=${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/default
+  fi
+  [ ! -S "$socket" ] || return 0
+  [ -r /proc/net/unix ] || return 0
+  socket_dir=$(dirname -- "$socket")
+  (umask 077 && mkdir -p -- "$socket_dir")
+  socket=$(cd -- "$socket_dir" && pwd -P)/$(basename -- "$socket") # tmux resolves it too
+  inodes=$(awk -v p="$socket" '{ path = $8; for (i = 9; i <= NF; i++) path = path " " $i }
+    path == p { print $7 }' /proc/net/unix)
+  [ -n "$inodes" ] || return 0
+  uid=$(id -u)
+  for proc in /proc/[0-9]*; do
+    [ "$(stat -c %u "$proc" 2>/dev/null)" = "$uid" ] || continue
+    case $(cat "$proc/comm" 2>/dev/null) in tmux*) ;; *) continue ;; esac
+    for fd in "$proc"/fd/*; do
+      link=$(readlink "$fd" 2>/dev/null) || continue
+      for inode in $inodes; do
+        [ "$link" = "socket:[$inode]" ] || continue
+        kill -USR1 "${proc#/proc/}"
+        tries=0
+        while [ ! -S "$socket" ] && [ "$tries" -lt 20 ]; do
+          sleep 0.1
+          tries=$((tries + 1))
+        done
+        return 0
+      done
+    done
+  done
+}
+
+# An agent's or a script's attach would take over the owner's terminal
+open_session() {
+  if [ "$detach" = 1 ]; then
+    exit 0
+  elif [ -n "$agent" ] || { [ "$switch" = 0 ] && [ ! -t 1 ]; }; then
+    echo "claude-session: $session is running; not attaching from an agent or without a terminal." >&2
+    echo "Attach with: tmux attach -t '$session'" >&2
+    exit 0
+  elif [ -n "${TMUX:-}" ]; then
+    exec tmux switch-client -t "=$session"
+  else
+    exec tmux attach-session -t "=$session"
+  fi
+}
+
+revive_server
+
+if tmux has-session -t "=$session" 2>/dev/null; then
+  used=$(tmux show-options -qv -t "=$session:" @claude-dir)
+  if [ "$dir_given" = 1 ] && [ -n "$used" ] && [ "$used" != "$dir" ]; then
+    echo "claude-session: $session already runs Claude in $used; pick another NAME for $dir" >&2
+    exit 1
+  fi
+  open_session
+fi
+
+# One Claude per folder
+tmux list-sessions -F '#{session_name}' 2>/dev/null | while IFS= read -r other; do
+  case $other in cl-*) ;; *) continue ;; esac
+  if [ "$(tmux show-options -qv -t "=$other:" @claude-dir)" = "$dir" ]; then
+    echo "claude-session: $other already runs Claude in $dir; open it with: claude-session ${other#cl-}" >&2
+    exit 1
+  fi
+done || exit 1
+
+if ! command -v claude > /dev/null; then
+  echo "claude-session: claude isn't on the PATH" >&2
+  exit 1
+fi
+
+# Runs in the new pane. "$@" is --remote-control, or nothing.
+# --continue fails at once when this folder has no conversation yet.
+# The CLAUDE* variables would be there if an agent started this tmux server.
+# shellcheck disable=SC2016 # the pane's shell expands it
+pane_script='
+unset CLAUDECODE CLAUDE_CODE_CHILD_SESSION
+start=$(date +%s)
+if ! claude --continue "$@" && [ $(($(date +%s) - start)) -lt 10 ]; then
+  claude "$@"
+fi
+tmux set-option -p -t "$TMUX_PANE" -u @pane-is-claude # pane keys back for the shell
+exec "${SHELL:-/bin/sh}" -l
+'
+if [ "$remote_control" = 0 ]; then
+  set --
+else
+  set -- --remote-control
+fi
+# new-session expands #{...} in the name and the folder; ## keeps a # as is
+no_format() { printf '%s' "$1" | sed 's/#/##/g'; }
+tmux new-session -d -s "$(no_format "$session")" -c "$(no_format "$dir")" -- \
+  sh -c "$pane_script" claude-session "$@"
+tmux set-option -t "=$session:" @claude-dir "$dir"
+# Tells tmux.conf to pass Ctrl+H/J/K/L through to this pane
+tmux set-option -p -t "=$session:" @pane-is-claude 1
+open_session

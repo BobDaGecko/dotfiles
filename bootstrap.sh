@@ -152,7 +152,7 @@ preview() {
   read_secrets_answer
 
   if [ "$SERVER" = true ]; then
-    local packages=(ca-certificates curl git unzip zsh)
+    local packages=(ca-certificates curl git tmux unzip zsh)
     if [ "$SECRETS" = true ]; then packages+=(python3); fi
     say "Debian packages to install (with sudo)"
     missing_packages "${packages[@]}" | sed 's/^/  /' | grep . || echo "  none"

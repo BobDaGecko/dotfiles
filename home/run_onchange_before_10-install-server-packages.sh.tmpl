@@ -2,10 +2,25 @@
 # Debian packages a server needs. Uses sudo only if one is missing.
 set -eu
 
+installed() {
+  [ "$(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null)" = installed ]
+}
+
 missing=()
 for package in ca-certificates curl git unzip zsh{{ if .server_secrets }} python3{{ end }}; do
-  [ "$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null)" = installed ] || missing+=("$package")
+  installed "$package" || missing+=("$package")
 done
+# tmux is the one package the rest works without, so an account that may not
+# use sudo gets a warning instead of a failed apply. With sudo needed anyway,
+# or available without a password, it's installed with the others.
+if ! installed tmux; then
+  if [ ${#missing[@]} -gt 0 ] || sudo -n true 2>/dev/null; then
+    missing+=(tmux)
+  else
+    echo "install-server-packages: tmux isn't installed and sudo isn't available without a password." >&2
+    echo "  Run 'sudo apt install tmux', or ask an admin to install tmux. Everything else works without it." >&2
+  fi
+fi
 if [ ${#missing[@]} -gt 0 ]; then
   echo "Installing Debian packages with sudo: ${missing[*]}"
   sudo apt-get update

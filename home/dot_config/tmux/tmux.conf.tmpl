@@ -1,0 +1,167 @@
+# tmux config for PCs and servers, rendered by chezmoi from one template.
+#
+# tmux itself comes from the distro (3.5a on Debian 13), installed by the
+# package scripts. This file assumes 3.5a or newer.
+#
+# tmux loads every one of /etc/tmux.conf, ~/.tmux.conf and this file that
+# exists, in that order, so a leftover ~/.tmux.conf still loads first. Each
+# setting here is safe to load twice: reloading (prefix r) re-sources it.
+#
+# Every key binding has a -N note: prefix ? lists them, and so does `dots`.
+# The status line has no #() shell calls, so nothing forks on every redraw.
+
+# ── Terminal ──
+set -g default-terminal "tmux-256color"
+# Windows Terminal and WezTerm say xterm-256color, which tmux doesn't detect
+# fully: add true colour, undercurl and extended keys (Shift+Enter for Claude).
+# tmux* is an inner tmux on a server. Fixed indexes, not -a, so reloading
+# doesn't grow the list.
+set -s "terminal-features[10]" "xterm*:RGB:usstyle:extkeys"
+set -s "terminal-features[11]" "tmux*:extkeys"
+set -s extended-keys on
+set -s focus-events on
+set -s escape-time 10
+# On, not the default external, so a server's tmux can copy through this one
+set -s set-clipboard on
+# Programs in a pane can't write raw escapes to the terminal; Claude's bell needs none
+set -g allow-passthrough off
+
+# ── Behaviour ──
+set -g mouse on
+set -g base-index 1
+setw -g pane-base-index 1
+set -g renumber-windows on
+set -g mode-keys vi
+{{- if .is_server }}
+set -g history-limit 10000
+{{- else }}
+# About 25 MB per pane of plain text; Claude's coloured output takes more
+set -g history-limit 50000
+{{- end }}
+
+# Claude's "needs you" bell: marks the window and reaches the outer terminal
+setw -g monitor-bell on
+set -g bell-action any
+set -g visual-bell off
+
+# A server started from a Claude Code shell would hand these to every new
+# pane: the shell config would treat it as an agent's, and a Claude started
+# there would think it runs inside that session. tmux can't match a pattern
+# here; claude-session removes every CLAUDE* name before it starts a server.
+set-environment -gu CLAUDECODE
+set-environment -gu CLAUDE_CODE_CHILD_SESSION
+set-environment -gu CLAUDE_CODE_SESSION_ID
+set-environment -gu CLAUDE_CODE_HOST_SESSION_ID
+set-environment -gu CLAUDE_CODE_ENTRYPOINT
+set-environment -gu CLAUDE_CODE_EXECPATH
+set-environment -gu CLAUDE_CODE_MESSAGING_SOCKET
+set-environment -gu CLAUDE_CODE_MESSAGING_TOKEN
+set-environment -gu CLAUDE_PID
+set-environment -gu GIT_EDITOR # Claude Code sets it to true
+
+# ── Look ──
+{{- $label := "#h" }}
+{{- if and .is_server .server_name }}
+{{- /* From ~/.config/chezmoi/chezmoi.toml, because the repo is public */}}
+{{- $label = .server_name }}
+{{- end }}
+set -g set-titles on
+set -g set-titles-string "{{ $label }}: #S:#W"
+set -g status-left-length 40
+set -g status-right-length 40
+{{- if .is_server }}
+# Dark red, so a server is never mistaken for the PC
+set -g status-style "bg=colour52,fg=colour255"
+{{- else }}
+set -g status-style "bg=colour236,fg=colour250"
+{{- end }}
+# The label turns yellow while the prefix is active
+set -g status-left "#{?client_prefix,#[bg=colour220#,fg=colour16#,bold],#[bg=colour240#,fg=colour255]} {{ $label }} #[default] #S "
+set -g status-right "#{?#{==:#{client_key_table},off},#[bg=colour220#,fg=colour16#,bold] OFF #[default] ,}{{ if .is_server }}#[bg=colour160,fg=colour255,bold] SERVER #[default] {{ end }}%H:%M "
+setw -g window-status-current-style "bold,reverse"
+setw -g window-status-bell-style "bg=colour220,fg=colour16,bold"
+
+# ── Prefix ──
+{{- if .is_server }}
+# Ctrl+B, tmux's own default, so it works before the dotfiles are applied and
+# doesn't clash with the PC's Ctrl+Space when nested
+set -g prefix C-b
+set -g prefix2 None
+bind -N "Send Ctrl+B through (to Claude or an inner tmux)" C-b send-prefix
+{{- else }}
+# Ctrl+Space: Claude and zsh don't need it, and a server's tmux keeps Ctrl+B
+set -g prefix C-Space
+set -g prefix2 None
+unbind C-b
+bind -N "Send Ctrl+Space through (to an inner tmux)" C-Space send-prefix
+{{- end }}
+
+# ── Keys ──
+bind -N "Reload the tmux config" r { source-file ~/.config/tmux/tmux.conf; display-message "tmux config reloaded" }
+
+bind -N "Split right, in this pane's folder" | split-window -h -c "#{pane_current_path}"
+bind -N "Split down, in this pane's folder" - split-window -v -c "#{pane_current_path}"
+bind -N "New window in this pane's folder" c new-window -c "#{pane_current_path}"
+
+bind -N "Go to the pane on the left" h select-pane -L
+bind -N "Go to the pane below" j select-pane -D
+bind -N "Go to the pane above" k select-pane -U
+bind -N "Go to the pane on the right" l select-pane -R
+bind -N "Make the pane wider to the left (repeats)" -r H resize-pane -L 5
+bind -N "Make the pane taller downwards (repeats)" -r J resize-pane -D 5
+bind -N "Make the pane taller upwards (repeats)" -r K resize-pane -U 5
+bind -N "Make the pane wider to the right (repeats)" -r L resize-pane -R 5
+
+# Ctrl+H/J/K/L move between panes and Neovim splits as one. These panes get
+# the key instead: Neovim (marked by smart-splits.nvim), Claude (marked by
+# claude-session, or a claude or version-named process), and ssh or mosh, which
+# may have Claude or Neovim at the other end. Claude uses Ctrl+J for a newline.
+# From smart-splits backend-tmux's README, "By hand", for at_edge = 'wrap'.
+set -g @pass-ctrl-hjkl '#{||:#{||:#{@pane-is-vim},#{@pane-is-claude}},#{m/r:^(ssh|mosh-client|claude)$|^[0-9]+\.[0-9]+\.[0-9]+,#{pane_current_command}}}'
+bind -N "Go left (pane or Neovim split)" -n C-h if -F "#{E:@pass-ctrl-hjkl}" { send-keys C-h } { select-pane -L }
+bind -N "Go down (pane or Neovim split)" -n C-j if -F "#{E:@pass-ctrl-hjkl}" { send-keys C-j } { select-pane -D }
+bind -N "Go up (pane or Neovim split)" -n C-k if -F "#{E:@pass-ctrl-hjkl}" { send-keys C-k } { select-pane -U }
+bind -N "Go right (pane or Neovim split)" -n C-l if -F "#{E:@pass-ctrl-hjkl}" { send-keys C-l } { select-pane -R }
+bind -N "Clear the screen (Ctrl+L alone moves panes)" C-l send-keys C-l
+
+# sesh comes from mise and may not be installed yet
+bind -N "Pick a session or folder (sesh)" S if-shell "command -v sesh" { display-popup -E -w 80% -h 70% "sesh picker" } { display-message "sesh isn't installed on this machine" }
+# The name starts as the folder's name. Switches to the session if it exists.
+# The name goes through a pane option and #{q:}, so no quote, $ or #{} in it
+# (or in the folder's name) reaches a shell or a format. 2>&1, because
+# run-shell shows only stdout (here: why it refused).
+bind -N "Start or open Claude in this folder" C command-prompt -I "#{b:pane_current_path}" -p "Claude session:" {
+  set -p @cs-name "%%"
+  run-shell "~/.local/bin/claude-session --switch -- #{q:@cs-name} #{q:pane_current_path} 2>&1"
+  set -pu @cs-name
+}
+bind -N "Cheatsheet for these dotfiles (dots)" / if-shell "test -x ~/.local/bin/dots" { display-popup -E -w 90% -h 90% -d "#{pane_current_path}" "~/.local/bin/dots --popup" } { display-message "dots isn't installed on this machine" }
+
+# ── Copy mode (prefix [) ──
+# Copies go to the terminal's clipboard through OSC 52 (set-clipboard above).
+# copy-pipe, so a copy-command set later (such as clip.exe) is used too.
+bind -N "Start selecting" -T copy-mode-vi v send-keys -X begin-selection
+bind -N "Switch to a rectangle selection" -T copy-mode-vi C-v send-keys -X rectangle-toggle
+bind -N "Copy the selection" -T copy-mode-vi y send-keys -X copy-pipe-and-cancel
+bind -N "Copy what the mouse selected" -T copy-mode-vi MouseDragEnd1Pane send-keys -X copy-pipe-and-cancel
+bind -N "Go to the pane on the left" -T copy-mode-vi C-h select-pane -L
+bind -N "Go to the pane below" -T copy-mode-vi C-j select-pane -D
+bind -N "Go to the pane above" -T copy-mode-vi C-k select-pane -U
+bind -N "Go to the pane on the right" -T copy-mode-vi C-l select-pane -R
+{{- if not .is_server }}
+
+# ── F12: keys off ──
+# Sends every key, the prefix too, to the tmux inside (on a server) until F12
+# is pressed again. The status line shows OFF meanwhile.
+bind -N "Keys off: everything goes to the inner tmux" -n F12 {
+  set prefix None
+  set key-table off
+  if -F "#{pane_in_mode}" { send-keys -X cancel }
+  refresh-client -S
+}
+bind -N "Keys back on for this tmux" -T off F12 {
+  set -u prefix
+  set -u key-table
+  refresh-client -S
+}
+{{- end }}
