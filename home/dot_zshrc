@@ -116,6 +116,18 @@ do
 done
 unset _plugin _tool
 
+# Agent shells: Claude Code copies the aliases and functions of a
+# non-interactive zsh into the shells it runs commands in (with CLAUDECODE=1).
+# They get plain commands: no Oh My Zsh lib or plugin aliases, and no zoxide
+# `cd`, which jumps to some other folder when the one named doesn't exist.
+# Without zoxide their fpath differs, so they keep their own completion dump;
+# sharing one would rebuild it at every switch between agent and person.
+if [[ ! -o interactive || -n $CLAUDECODE ]]; then
+  zstyle ':omz:*' aliases no
+  plugins=(${plugins:#zoxide})
+  ZSH_COMPDUMP="$ZSH_CACHE_DIR/.zcompdump-agent-${HOST%%.*}-$ZSH_VERSION"
+fi
+
 # zoxide: replace 'z' with 'cd' for familiar muscle memory
 export ZOXIDE_CMD_OVERRIDE=cd
 
@@ -132,3 +144,11 @@ source $ZSH/oh-my-zsh.sh
 
 # Only servers have this file. It changes settings from both lines above.
 [[ ! -f ~/.config/zsh/server.zsh ]] || source ~/.config/zsh/server.zsh
+
+# Agent shells, continued: no alias from anywhere (zsh's own run-help and
+# which-command, local.zsh; aliases.zsh skips itself), and no Oh My Zsh
+# wrappers around diff and man.
+if [[ ! -o interactive || -n $CLAUDECODE ]]; then
+  unalias -a
+  unfunction diff man 2>/dev/null
+fi
