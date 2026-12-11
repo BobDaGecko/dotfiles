@@ -5,7 +5,8 @@
 
 # The stub records its folder and arguments, then stays running like Claude.
 # With ~/cs-test/no-conversation, --continue fails at once like Claude's does.
-# In a folder named quits it exits at once. It saves the Claude-ish part of its
+# In a folder named quits it exits at once, before logging anything, like a
+# Claude that can't start. It saves the Claude-ish part of its
 # environment to ~/cs-test/claude.env.
 as_user '
   rm -rf ~/cs-test
@@ -17,9 +18,9 @@ as_user '
   echo "$socket_dir" > ~/cs-test/socket-dir
   cat > ~/cs-test/bin/claude <<"EOF"
 #!/bin/sh
+[ "$(basename "$PWD")" != quits ] || exit 0
 echo "$(basename "$PWD") $*" >> "$HOME/cs-test/claude.log"
 env | grep -E "^(CLAUDE|GIT_EDITOR|ANTHROPIC_BASE_URL)" >> "$HOME/cs-test/claude.env"
-[ "$(basename "$PWD")" != quits ] || exit 0
 if [ -e "$HOME/cs-test/no-conversation" ] && [ "$1" = --continue ]; then exit 1; fi
 exec sleep 300
 EOF
