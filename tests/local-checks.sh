@@ -5,7 +5,7 @@
 # usage: tests/local-checks.sh pc|server [DIR] [CHECK...]
 #
 # tmux must be on the PATH. Checks never touch ~ or your own tmux server.
-# shellcheck disable=SC2034,SC2317 # the sourced checks read MACHINE and REPO and call check and as_user
+# shellcheck disable=SC2034,SC2317,SC2329 # the sourced checks read MACHINE and REPO and call check and as_user
 set -euo pipefail
 
 MACHINE="$1"

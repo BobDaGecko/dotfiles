@@ -41,9 +41,11 @@ check "dots with no terminal prints the list instead of waiting" "exit 0, t list
     grep -q "^  t  " <<< "$out" && echo "exit $rc, t listed" || echo "exit $rc"' || true)"
 
 # With a terminal it opens fzf; Esc closes it. script gives it the terminal.
+# Esc goes every second: one sent before fzf has the terminal is thrown away
+# when fzf switches it to raw mode, and on a busy machine that takes over 2 s.
 if as_user "$shims; command -v fzf" > /dev/null 2>&1; then
   check "dots with a terminal opens fzf, and Esc closes it" "prompt, exit 0" \
-    "$(as_user "$shims"'; (sleep 1; printf "\033"; sleep 1; printf "\033") |
+    "$(as_user "$shims"'; (for _ in 1 2 3 4 5 6 7 8; do sleep 1; printf "\033"; done) |
       timeout -k 2 10 script -qec "stty rows 40 cols 160; ~/.local/bin/dots; echo dots-exit-\$?" /dev/null 2>&1 |
       tr -d "\r" | grep -ao "dots >\|dots-exit-[0-9]*" | LC_ALL=C sort -u | sed "s/dots >/prompt/; s/dots-exit-/exit /" | paste -sd, - | sed "s/,/, /"' || true)"
   # prefix / runs dots --popup in a popup, which closes when dots exits, so
