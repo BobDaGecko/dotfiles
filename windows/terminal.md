@@ -202,6 +202,21 @@ Windows Terminal is the terminal on every PC. Reasons:
 - tmux does the multiplexing everywhere, servers included, so WezTerm's own
   multiplexer isn't needed.
 
-Nothing in this repo configures WezTerm. Uninstall it
-(`winget uninstall wez.wezterm`, or Settings, Apps) or just leave it unused;
-if you keep a `~/.wezterm.lua` on Windows, it can go too.
+Nothing in this repo configures WezTerm. Before uninstalling it, look for
+anything else that starts it, or what it opens will stop opening:
+
+```powershell
+# Keys that mention WezTerm: a command, or the icon of a file type it opens
+reg query HKCU\Software\Classes /s /f wezterm /d
+```
+
+An older setup may have made WezTerm the default app for text and code
+files: a `NvimWSL` file type that runs a `nvim-open.ps1` launcher. If its
+install script is still around, `-Uninstall` puts the file types back to the
+Windows defaults; otherwise delete the `NvimWSL` key and the extension keys
+that point to it. "Edit in Neovim (WSL)" above replaces it from the
+right-click menu, so add that first.
+
+Then uninstall WezTerm (`winget uninstall wez.wezterm`, or Settings, Apps) or
+just leave it unused. Its config is `~/.wezterm.lua` or
+`~/.config/wezterm/wezterm.lua` on Windows; it can go too.
