@@ -17,6 +17,12 @@ setup='export W50=$(mktemp -d ~/.w50.XXXXXX)
     log=${log//"$W50"/T}; log=${log//"$HOME"/HOME}; printf "%s\n" "${log//"$bs"/HOME}"
   }'
 
+# Nothing here can run shells.ps1 (no PowerShell), but a theme that isn't valid
+# JSON would only show as a plain prompt on Windows
+check "the Oh My Posh theme is valid JSON" "3" \
+  "$(as_user "$shims; src=~/.local/share/chezmoi; [ -d \"\$src/windows\" ] || src='$REPO'
+    jq .version \"\$src/windows/p10k-rainbow.omp.json\"" 2>&1 || true)"
+
 if [ "$MACHINE" = pc ]; then
   check "nvim-win is installed and executable" "yes" \
     "$(as_user '[ -x ~/.local/bin/nvim-win ] && echo yes || echo no')"

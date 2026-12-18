@@ -1,0 +1,286 @@
+{
+  "$schema": "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json",
+  "version": 3,
+  "final_space": true,
+  "console_title_template": "{{ .Shell }} in {{ .Folder }}",
+  "blocks": [
+    {
+      "type": "prompt",
+      "alignment": "left",
+      "newline": true,
+      "segments": [
+        {
+          "type": "text",
+          "style": "plain",
+          "foreground": "244",
+          "template": "\u256d\u2500"
+        },
+        {
+          "type": "os",
+          "style": "diamond",
+          "leading_diamond": "\ue0b6",
+          "foreground": "7",
+          "background": "5",
+          "template": " {{ .Icon }} ",
+          "properties": {
+            "windows": "\uf17a"
+          }
+        },
+        {
+          "style": "powerline",
+          "powerline_symbol": "\ue0b0",
+          "type": "path",
+          "foreground": "254",
+          "background": "4",
+          "template": " {{ if eq .PWD \"~\" }}\uf015{{ else if hasPrefix \"~\" .PWD }}\uf07c{{ else }}\uf115{{ end }} {{ .Path }}{{ if not .Writable }} \uf023{{ end }} ",
+          "properties": {
+            "style": "powerlevel",
+            "max_width": 80,
+            "home_icon": "~",
+            "folder_separator_icon": "\\",
+            "edge_format": "<255><b>%s</b></>"
+          }
+        },
+        {
+          "style": "powerline",
+          "powerline_symbol": "\ue0b0",
+          "type": "git",
+          "foreground": "0",
+          "background": "2",
+          "background_templates": [
+            "{{ if or (gt (add .Working.Unmerged .Staging.Unmerged) 0) (gt (add .Staging.Added .Staging.Modified .Staging.Deleted) 0) (gt (add .Working.Added .Working.Modified .Working.Deleted) 0) }}3{{ end }}"
+          ],
+          "template": " {{ .UpstreamIcon }}{{ if gt (len .HEAD) 36 }}{{ trunc 16 .HEAD }}\u2026{{ trunc -12 .HEAD }}{{ else }}{{ .HEAD }}{{ end }}{{ if gt .Behind 0 }} \u21e3{{ .Behind }}{{ end }}{{ if gt .Ahead 0 }}{{ if eq .Behind 0 }} {{ end }}\u21e1{{ .Ahead }}{{ end }}{{ if gt .StashCount 0 }} *{{ .StashCount }}{{ end }}{{ if gt (add .Working.Unmerged .Staging.Unmerged) 0 }} <1>~{{ (add .Working.Unmerged .Staging.Unmerged) }}</>{{ end }}{{ if gt (add .Staging.Added .Staging.Modified .Staging.Deleted) 0 }} +{{ (add .Staging.Added .Staging.Modified .Staging.Deleted) }}{{ end }}{{ if gt (add .Working.Added .Working.Modified .Working.Deleted) 0 }} !{{ (add .Working.Added .Working.Modified .Working.Deleted) }}{{ end }}{{ if gt .Working.Untracked 0 }} ?{{ .Working.Untracked }}{{ end }} ",
+          "properties": {
+            "fetch_status": true,
+            "fetch_upstream_icon": true,
+            "branch_icon": "\uf126 ",
+            "commit_icon": "<7>@</>",
+            "tag_icon": "<7>#</>",
+            "git_icon": "\uf1d3 ",
+            "github_icon": "\uf113 ",
+            "gitlab_icon": "\uf296 ",
+            "bitbucket_icon": "\uf171 ",
+            "exclude_folders": [
+              "~"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "prompt",
+      "alignment": "right",
+      "overflow": "break",
+      "filler": "<244>\u2500</>",
+      "segments": [
+        {
+          "style": "diamond",
+          "leading_diamond": "\ue0b2",
+          "type": "status",
+          "foreground": "2",
+          "background": "0",
+          "foreground_templates": [
+            "{{ if gt .Code 0 }}3{{ end }}"
+          ],
+          "background_templates": [
+            "{{ if gt .Code 0 }}1{{ end }}"
+          ],
+          "template": " {{ if gt .Code 0 }}{{ .Code }} \u2718{{ else }}\u2714{{ end }} ",
+          "properties": {
+            "always_enabled": true
+          }
+        },
+        {
+          "style": "diamond",
+          "leading_diamond": "<background,parentBackground>\ue0b2</>",
+          "type": "executiontime",
+          "foreground": "0",
+          "background": "3",
+          "template": " {{ if lt .Ms 1000 }}0s{{ else }}{{ .FormattedMs }}{{ end }} \uf252 ",
+          "properties": {
+            "threshold": 0,
+            "style": "round",
+            "always_enabled": true
+          }
+        },
+        {
+          "style": "diamond",
+          "leading_diamond": "<background,parentBackground>\ue0b2</>",
+          "type": "text",
+          "foreground": "6",
+          "background": "0",
+          "template": "{{ if gt .Jobs 0 }} {{ .Jobs }} \uf013 {{ end }}"
+        },
+        {
+          "style": "diamond",
+          "leading_diamond": "<background,parentBackground>\ue0b2</>",
+          "type": "python",
+          "foreground": "0",
+          "background": "4",
+          "template": "{{ if .Venv }} {{ .Venv }} \ue73c {{ end }}",
+          "properties": {
+            "display_mode": "environment",
+            "fetch_virtual_env": true,
+            "fetch_version": false,
+            "home_enabled": true
+          }
+        },
+        {
+          "style": "diamond",
+          "leading_diamond": "<background,parentBackground>\ue0b2</>",
+          "type": "java",
+          "foreground": "1",
+          "background": "7",
+          "template": " {{ .Full }} \ue738 ",
+          "properties": {
+            "display_mode": "files"
+          }
+        },
+        {
+          "style": "diamond",
+          "leading_diamond": "<background,parentBackground>\ue0b2</>",
+          "type": "session",
+          "foreground": "3",
+          "background": "0",
+          "foreground_templates": [
+            "{{ if .Root }}1{{ end }}"
+          ],
+          "template": "{{ if or .Root .SSHSession }} {{ .UserName }}@{{ .HostName }} {{ end }}"
+        },
+        {
+          "type": "time",
+          "style": "diamond",
+          "leading_diamond": "<background,parentBackground>\ue0b2</>",
+          "trailing_diamond": "\ue0b4",
+          "foreground": "0",
+          "background": "7",
+          "template": " {{ .CurrentDate | date .Format }} \uf017 ",
+          "properties": {
+            "time_format": "15:04:05"
+          }
+        }
+      ]
+    },
+    {
+      "type": "prompt",
+      "alignment": "left",
+      "newline": true,
+      "segments": [
+        {
+          "type": "text",
+          "style": "plain",
+          "foreground": "244",
+          "template": "\u2570\u2500"
+        },
+        {
+          "type": "text",
+          "style": "plain",
+          "foreground": "76",
+          "foreground_templates": [
+            "{{ if gt .Code 0 }}196{{ end }}"
+          ],
+          "template": "\u276f"
+        }
+      ]
+    },
+    {
+      "type": "rprompt",
+      "segments": [
+        {
+          "type": "battery",
+          "style": "diamond",
+          "leading_diamond": "\ue0b2",
+          "trailing_diamond": "\ue0b4",
+          "background": "0",
+          "foreground": "3",
+          "foreground_templates": [
+            "{{ if or (eq .State.String \"Charging\") (eq .State.String \"Full\") }}2{{ end }}",
+            "{{ if lt .Percentage 20 }}1{{ end }}"
+          ],
+          "template": "{{ if not .Error }} {{ .Percentage }}% {{ index (list \"\uf58d\" \"\uf579\" \"\uf57a\" \"\uf57b\" \"\uf57c\" \"\uf57d\" \"\uf57e\" \"\uf57f\" \"\uf580\" \"\uf581\" \"\uf578\") (div .Percentage 10 | int) }} {{ end }}"
+        }
+      ]
+    }
+  ],
+  "transient_prompt": {
+    "foreground": "76",
+    "foreground_templates": [
+      "{{ if gt .Code 0 }}196{{ end }}"
+    ],
+    "background": "transparent",
+    "template": "\u276f "
+  },
+  "secondary_prompt": {
+    "foreground": "244",
+    "background": "transparent",
+    "template": "\u276f\u276f "
+  },
+  "tooltips_action": "extend",
+  "tooltips": [
+    {
+      "type": "kubectl",
+      "tips": [
+        "kubectl",
+        "helm",
+        "k9s",
+        "kubectx",
+        "kubens",
+        "flux",
+        "stern",
+        "skaffold",
+        "helmfile"
+      ],
+      "style": "diamond",
+      "leading_diamond": "\ue0b2",
+      "trailing_diamond": "\ue0b4",
+      "foreground": "7",
+      "background": "5",
+      "template": " {{ .Context }}{{ if .Namespace }}/{{ .Namespace }}{{ end }} \u2388 "
+    },
+    {
+      "type": "aws",
+      "tips": [
+        "aws",
+        "cdk",
+        "terraform",
+        "pulumi",
+        "terragrunt"
+      ],
+      "style": "diamond",
+      "leading_diamond": "\ue0b2",
+      "trailing_diamond": "\ue0b4",
+      "foreground": "7",
+      "background": "1",
+      "template": " {{ .Profile }}{{ if .Region }} {{ .Region }}{{ end }} \uf270 ",
+      "properties": {
+        "display_default": true
+      }
+    },
+    {
+      "type": "az",
+      "tips": [
+        "az"
+      ],
+      "style": "diamond",
+      "leading_diamond": "\ue0b2",
+      "trailing_diamond": "\ue0b4",
+      "foreground": "7",
+      "background": "4",
+      "template": " {{ .Name }} \ufd03 "
+    },
+    {
+      "type": "gcp",
+      "tips": [
+        "gcloud",
+        "gsutil"
+      ],
+      "style": "diamond",
+      "leading_diamond": "\ue0b2",
+      "trailing_diamond": "\ue0b4",
+      "foreground": "7",
+      "background": "4",
+      "template": " {{ .Project }} \uf7b7 "
+    }
+  ]
+}

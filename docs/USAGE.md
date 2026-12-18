@@ -114,8 +114,10 @@ bell, which tmux and Windows Terminal show).
 ## Windows
 
 [windows/terminal.md](../windows/terminal.md) has the details and the
-settings to add by hand. In short:
+settings to check. In short:
 
+- **Same prompt everywhere:** PowerShell 7 and cmd look like zsh, and tabs on
+  other machines are purple. `windows/shells.ps1` sets this up.
 - **Glance at a file:** select it in Explorer and press Space (PowerToys
   Peek), or turn on the preview pane (Alt+P).
 - **Edit from Explorer:** right-click, "Edit in Neovim (WSL)" (under "Show

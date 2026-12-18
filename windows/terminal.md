@@ -1,10 +1,57 @@
-# Windows side: Windows Terminal, files, VS Code, PowerToys
+# Windows side: Windows Terminal, PowerShell, cmd, files, VS Code, PowerToys
 
-Nothing in `windows/` is applied by chezmoi. These are the settings to add by
-hand on each Windows PC, with the reason for each, plus the one script to run.
+Nothing in `windows/` is applied by chezmoi. On each Windows PC, run the two
+scripts: `shells.ps1` for the prompt and Windows Terminal, `explorer-menu.ps1`
+for Explorer. The rest are settings to check by hand, with the reason for each.
 Checked against Windows Terminal 1.25 and PowerToys 0.97.2.
 
+## One look for every shell
+
+`shells.ps1` gives PowerShell 7, cmd and every Windows Terminal profile the
+look of zsh in WSL. Run it in PowerShell 7 from wherever the repo is reachable,
+for example `\\wsl.localhost\<distro>\home\<you>\.local\share\chezmoi\windows\`:
+
+```powershell
+# See what it would change, without changing anything
+pwsh -ExecutionPolicy Bypass -File .\shells.ps1 -WhatIf
+# Do it
+pwsh -ExecutionPolicy Bypass -File .\shells.ps1
+```
+
+It installs nothing: if something is missing, it names it with the winget
+command and the tested version, and changes nothing. It saves each file it
+changes next to the original as `NAME.backup-DATE`; copy that back to undo.
+
+| Part | What it sets |
+| :--- | :--- |
+| Prompt | `p10k-rainbow.omp.json`, the look of `.p10k.zsh` as an Oh My Posh theme, in your Windows home folder. One file for both shells. |
+| PowerShell 7 | The profile loads the theme. Windows PowerShell 5.1 has its own profile and stays plain. |
+| cmd | Clink uses the same theme, and old prompts collapse to `❯`. |
+| Windows Terminal | The table below. |
+
+| Windows Terminal setting | Value | Why |
+| :--- | :--- | :--- |
+| Shared look (`profiles.defaults`) | MesloLGS NF 12, Dracula, 70% opacity with acrylic, padding 12 | One edit changes every profile, and new profiles match. A profile's own values are removed, because they would win. |
+| `adjustIndistinguishableColors` | `never` | The default, `automatic`, shifts theme colours. |
+| `historySize` | 30000 | The default is 9001 lines. |
+| Tab colour of profiles that run `ssh` | Dracula purple | With one look everywhere, the tab shows that you're on another machine. |
+| Command Prompt | Never starts as administrator | Use **Run as administrator** for the one time you need it. |
+| Theme | Dark, translucent tab bar | Matches the windows. |
+| Shift+Enter, bell, copy on select | See below | |
+
+**What differs from p10k:** no instant prompt, no WSL badge, and only the
+segments that make sense on Windows. The right-hand side moves to its own line
+in a narrow window. Each prompt takes about 250 ms in PowerShell, because Oh My
+Posh 25.6.0 finishes the whole prompt before showing it. A newer Oh My Posh may
+read the theme differently, so try it before you upgrade.
+
+To change the look, edit `windows/p10k-rainbow.omp.json` and run the script
+again. The icons are set one by one because MesloLGS NF has the older icon set.
+
 ## Windows Terminal
+
+`shells.ps1` sets everything in this section except the OSC 52 default. To add
+it by hand instead:
 
 ### Shift+Enter inside tmux
 

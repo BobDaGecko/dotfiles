@@ -49,7 +49,7 @@ Everything chezmoi manages is in `home/` (`.chezmoiroot` points there), and the 
 
 ---
 
-At the top of the repo: `bootstrap.sh` sets up a machine, `scripts/update-zsh.sh` moves the pinned zsh code, and `tests/ci.sh` sets up a server and a PC from zero on GitHub after every push. Each feature's checks are in `tests/checks/`; `tests/local-checks.sh pc|server` runs them on a PC without root, in a throwaway home made by `tests/sandbox.sh`. `windows/` holds what you set up on Windows by hand, and `docs/USAGE.md` is the guide to using all of it.
+At the top of the repo: `bootstrap.sh` sets up a machine, `scripts/update-zsh.sh` moves the pinned zsh code, and `tests/ci.sh` sets up a server and a PC from zero on GitHub after every push. Each feature's checks are in `tests/checks/`; `tests/local-checks.sh pc|server` runs them on a PC without root, in a throwaway home made by `tests/sandbox.sh`. `windows/` holds the Windows side, which chezmoi doesn't apply: scripts you run there and settings to check, and `docs/USAGE.md` is the guide to using all of it.
 
 ---
 
@@ -310,7 +310,7 @@ Chezmoi is **not** applied on the Windows side yet (`.chezmoiignore` keeps zsh f
 
 WSL does **not** use this agent. It runs its own `rbw-agent` (see above), so no npiperelay/socat bridge is needed.
 
-The terminal is Windows Terminal. [`windows/terminal.md`](windows/terminal.md) lists the settings to add (Shift+Enter inside tmux, the bell), how to look at files from Explorer (PowerToys Peek, VS Code), and why WezTerm was dropped. `windows/explorer-menu.ps1` adds "Edit in Neovim (WSL)" to Explorer's right-click menu; run it with `-WhatIf` first, and `-Remove` takes it away.
+The terminal is Windows Terminal. `windows/shells.ps1` gives PowerShell 7, cmd and every Windows Terminal profile the same look as zsh (Dracula, MesloLGS NF, and `.p10k.zsh` as the Oh My Posh theme `windows/p10k-rainbow.omp.json`), and sets Shift+Enter inside tmux and the bell; run it with `-WhatIf` first. [`windows/terminal.md`](windows/terminal.md) has the reasons for each setting, how to look at files from Explorer (PowerToys Peek, VS Code), and why WezTerm was dropped. `windows/explorer-menu.ps1` adds "Edit in Neovim (WSL)" to Explorer's right-click menu; run it with `-WhatIf` first, and `-Remove` takes it away.
 
 ---
 
