@@ -25,7 +25,7 @@ changes next to the original as `NAME.backup-DATE`; copy that back to undo.
 | Part | What it sets |
 | :--- | :--- |
 | Prompt | `p10k-rainbow.omp.json`, the look of `.p10k.zsh` as an Oh My Posh theme, in your Windows home folder. One file for both shells. |
-| PowerShell 7 | The profile loads the theme. Windows PowerShell 5.1 has its own profile and stays plain. |
+| PowerShell 7 | The profile loads the theme. A line that loads another Oh My Posh theme gets commented out. Windows PowerShell 5.1 has its own profile and stays plain. |
 | cmd | Clink uses the same theme, and old prompts collapse to `❯`. |
 | Windows Terminal | The table below. |
 
@@ -41,9 +41,9 @@ changes next to the original as `NAME.backup-DATE`; copy that back to undo.
 
 **What differs from p10k:** no instant prompt, no WSL badge, and only the
 segments that make sense on Windows. The right-hand side moves to its own line
-in a narrow window. Each prompt takes about 250 ms in PowerShell, because Oh My
-Posh 25.6.0 finishes the whole prompt before showing it. A newer Oh My Posh may
-read the theme differently, so try it before you upgrade.
+in a narrow window. Each prompt takes about 250 ms in PowerShell with the Oh
+My Posh it was made with, 25.6.0. A newer one may read the theme differently:
+`oh-my-posh print primary --config p10k-rainbow.omp.json` shows it first.
 
 To change the look, edit `windows/p10k-rainbow.omp.json` and run the script
 again. The icons are set one by one because MesloLGS NF has the older icon set.

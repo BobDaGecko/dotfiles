@@ -5,7 +5,8 @@ Gives PowerShell 7, cmd and Windows Terminal the same look as zsh in WSL.
 .DESCRIPTION
 - Prompt: p10k-rainbow.omp.json, the look of .p10k.zsh as an Oh My Posh theme,
   goes to your Windows home folder.
-- PowerShell 7: its profile loads that theme.
+- PowerShell 7: its profile loads that theme. A line that loaded another Oh My
+  Posh theme is commented out.
 - cmd: Clink uses the same theme and collapses old prompts.
 - Windows Terminal: one look for every profile (MesloLGS NF, Dracula, 70%
   acrylic), purple tabs for profiles that run ssh, cmd without admin rights,
@@ -42,7 +43,9 @@ param(
 Set-StrictMode -Version 3
 $ErrorActionPreference = 'Stop'
 
-$omp = "$env:LOCALAPPDATA\Programs\oh-my-posh\bin\oh-my-posh.exe"
+# The PATH first: the installer's folder changed between versions
+$omp = Get-Command oh-my-posh.exe -CommandType Application -ErrorAction Ignore | Select-Object -First 1 -ExpandProperty Source
+if (-not $omp) { $omp = "$env:LOCALAPPDATA\Programs\oh-my-posh\bin\oh-my-posh.exe" }
 $clinkDir = "${env:ProgramFiles(x86)}\clink"
 $clink = "$clinkDir\clink_x64.exe"
 $themeSource = "$PSScriptRoot\p10k-rainbow.omp.json"
@@ -56,8 +59,9 @@ function Save-Copy([string]$Path) {
     }
 }
 
-# What has to be there first. The versions are the ones the theme was tested
-# with; winget checks each download's hash.
+# What has to be there first. The versions are the ones the theme was made
+# with; winget checks each download's hash. A newer one that is already there
+# is fine to try.
 $missing = @()
 if (-not (Test-Path -LiteralPath $TerminalSettings)) { $missing += "Windows Terminal settings: $TerminalSettings (open Windows Terminal once)" }
 if (-not (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\Windows\Fonts", "$env:SystemRoot\Fonts" -Filter 'MesloLGS NF*' -ErrorAction Ignore)) {
@@ -86,20 +90,20 @@ if (-not $TerminalOnly) {
     # with its plain prompt instead of an error.
     $block = @'
 # Prompt: p10k look through Oh My Posh (theme: ~\p10k-rainbow.omp.json)
-$omp = "$env:LOCALAPPDATA\Programs\oh-my-posh\bin\oh-my-posh.exe"
-if ((Test-Path $omp) -and (Test-Path "$HOME\p10k-rainbow.omp.json")) {
-    & $omp init pwsh --config "$HOME\p10k-rainbow.omp.json" | Invoke-Expression
+if ((Get-Command oh-my-posh -ErrorAction Ignore) -and (Test-Path "$HOME\p10k-rainbow.omp.json")) {
+    oh-my-posh init pwsh --config "$HOME\p10k-rainbow.omp.json" | Invoke-Expression
 }
 '@
     $profileFile = $PROFILE.CurrentUserCurrentHost
-    $current = if (Test-Path -LiteralPath $profileFile) { Get-Content -Raw -LiteralPath $profileFile } else { '' }
-    if ("$current" -notmatch 'p10k-rainbow\.omp\.json' -and $PSCmdlet.ShouldProcess($profileFile, 'Load the theme')) {
+    $lines = @(if (Test-Path -LiteralPath $profileFile) { Get-Content -LiteralPath $profileFile })
+    if (-not ($lines -match 'p10k-rainbow\.omp\.json') -and $PSCmdlet.ShouldProcess($profileFile, 'Load the theme, instead of any other Oh My Posh theme')) {
         Save-Copy $profileFile
         New-Item -ItemType Directory -Force (Split-Path $profileFile) | Out-Null
-        Add-Content -LiteralPath $profileFile -Value $block
-    }
-    if ("$current" -match 'oh-my-posh|starship' -and "$current" -notmatch 'p10k-rainbow\.omp\.json') {
-        Write-Warning "$profileFile already loaded another prompt. Remove that part, or the last one wins."
+        $lines = @($lines | ForEach-Object {
+            if ($_ -match '^(?!\s*#).*oh-my-posh.*\sinit\s+pwsh.*Invoke-Expression\s*$') { "# $_"; "profile: commented out: $_" | Out-Host } else { $_ }
+        })
+        if ($lines) { $lines += '' }
+        Set-Content -LiteralPath $profileFile -Value ($lines + $block)
     }
 
     # cmd, through Clink. The same as `clink config prompt use oh-my-posh`.
